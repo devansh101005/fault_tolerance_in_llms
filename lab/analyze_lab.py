@@ -40,7 +40,7 @@ import statistics
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FormatStrFormatter
+from matplotlib.ticker import FormatStrFormatter, LogLocator, NullFormatter
 
 # t-distribution, two-sided 95%, for 1..30 degrees of freedom (beyond that ~1.96)
 T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
@@ -149,8 +149,11 @@ def plot_timeline(rows, meta, out):
                    s=28, color=HIT, edgecolors="white", linewidths=1,
                    label="Hit the killed worker (resent)")
         ax.set_yscale("log")
-        ax.yaxis.set_major_formatter(FormatStrFormatter("%g"))  # 0.05, not 5x10^-2
-        ax.yaxis.set_minor_formatter(FormatStrFormatter("%g"))
+        # label only 0.01, 0.02, 0.05, 0.1 ... as plain numbers; unlabelled minor ticks
+        # (labelling every minor tick made the labels overlap on slides)
+        ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+        ax.yaxis.set_major_formatter(FormatStrFormatter("%g"))
+        ax.yaxis.set_minor_formatter(NullFormatter())
         ax.set_ylabel(label)
         ax.grid(alpha=0.25)
         for name, style, text in (("kill", "-", "worker killed"), ("worker_back", "--", "worker back")):

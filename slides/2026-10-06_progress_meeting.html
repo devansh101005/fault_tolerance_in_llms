@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress Update 6 Oct</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ffffff; }
+  body { font-family: Calibri, "Segoe UI", Arial, sans-serif; color: #222; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden;
+           page-break-after: always; padding: 38px 58px 50px 58px; background: #fff; }
+  .slide:last-child { page-break-after: auto; }
+  h1 { font-size: 34px; color: #1f2a44; margin: 0 0 6px 0; font-weight: 700; }
+  .rule { height: 2px; background: #2f5b8f; margin-bottom: 20px; }
+  .footer { position: absolute; left: 58px; right: 58px; bottom: 16px; font-size: 13px; color: #777;
+            display: flex; justify-content: space-between; }
+  ul { margin: 0; padding-left: 24px; }
+  li { font-size: 23px; line-height: 1.33; margin-bottom: 9px; }
+  li li { font-size: 20px; color: #444; margin-bottom: 3px; }
+  ul ul { margin-top: 4px; }
+  p { font-size: 22px; line-height: 1.35; margin: 0 0 10px 0; }
+  .small { font-size: 16px; color: #555; }
+  .note { font-style: italic; color: #2f5b8f; font-size: 19px; }
+  table { border-collapse: collapse; width: 100%; }
+  th { background: #1f2a44; color: #fff; text-align: left; font-size: 19px; padding: 7px 10px; }
+  td { font-size: 19px; padding: 7px 10px; border: 1px solid #d6d9de; vertical-align: top; }
+  tr:nth-child(even) td { background: #f3f4f7; }
+  td.num, th.num { text-align: center; }
+  .cols { display: flex; gap: 32px; }
+  .cols > div { flex: 1; }
+  .fig img { width: 100%; border: 1px solid #ddd; display: block; }
+  .box { border: 1px solid #c9ced6; background: #f3f4f7; padding: 12px 18px; margin-top: 14px; }
+  .box p, .box li { font-size: 20px; }
+  .box p:last-child { margin-bottom: 0; }
+  .warn { border-left: 4px solid #c0392b; }
+  b.k { color: #1f2a44; }
+  .title-slide { padding: 0; }
+  .title-slide .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 26px; background: #1f2a44; }
+  .title-slide .inner { position: absolute; left: 96px; top: 200px; right: 80px; }
+  .title-slide h1 { font-size: 46px; }
+  .title-slide .sub { font-size: 24px; color: #555; margin: 14px 0 26px 0; }
+  .title-slide .line { width: 380px; height: 2px; background: #2f5b8f; margin-bottom: 30px; }
+  .title-slide .who { font-size: 20px; line-height: 1.6; color: #333; }
+  /* simple box-and-arrow diagrams */
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .flow .b { border: 1.5px solid #1f2a44; padding: 12px 14px; font-size: 18px; text-align: center;
+             background: #fff; display: flex; flex-direction: column; justify-content: center; }
+  .flow .b.blue { background: #e8eff7; border-color: #2f5b8f; }
+  .flow .b.red { background: #fbeceb; border-color: #c0392b; border-style: dashed; }
+  .flow .b .t { font-weight: 700; color: #1f2a44; margin-bottom: 4px; }
+  .flow .arr { display: flex; align-items: center; justify-content: center; width: 46px;
+               font-size: 26px; color: #555; }
+  .gpu { border: 1.5px solid #2f5b8f; background: #f6f9fc; padding: 10px; display: flex;
+         flex-direction: column; gap: 10px; }
+  .gpu .lbl { font-size: 14px; color: #2f5b8f; font-weight: 700; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<div class="slide title-slide">
+  <div class="bar"></div>
+  <div class="inner">
+    <h1>Fault Tolerance in Distributed LLM Serving</h1>
+    <div class="sub">Progress update: simulation results and first lab results</div>
+    <div class="line"></div>
+    <div class="who">
+      Devansh Pandey (2310110461)<br>
+      Advisor: Dr. Archit Somani<br>
+      CSD493 Project-1, Monsoon 2026<br>
+      Meeting, 6 October 2026
+    </div>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="slide">
+  <h1>Since our last meeting (3 Oct)</h1>
+  <div class="rule"></div>
+  <ul>
+    <li><b class="k">Simulation of backup placement is finished.</b> It is checked against exact formulas and reproduces LUMEN's own 23.8% number.</li>
+    <li><b class="k">LUMEN paper re-checked.</b> Every number now has its section. I found two mistakes in my earlier slides and corrected them.</li>
+    <li><b class="k">Lab GPU is working.</b> Kalu sir gave me 1 GPU (RTX A4000, 16 GB). I set up Linux (WSL2) and vLLM on it.</li>
+    <li><b class="k">Three real experiments done on the GPU:</b>
+      <ul>
+        <li>1. Normal speed of two LLM servers (no crash)</li>
+        <li>2. Crashing one server: what it costs without any backup</li>
+        <li>3. Restoring a KV cache from a saved copy vs recomputing it</li>
+      </ul></li>
+  </ul>
+  <p class="note" style="margin-top:14px">Main result: getting a lost KV cache back from a saved copy is 2&ndash;32&times; faster than recomputing it.</p>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>2</span></div>
+</div>
+
+<!-- 3 -->
+<div class="slide">
+  <h1>Recap: the problem and my idea</h1>
+  <div class="rule"></div>
+  <ul>
+    <li>When a GPU worker crashes, the KV cache of every request on it is lost. Those requests must be recomputed from the start.</li>
+    <li>LUMEN (arXiv, June 2026) keeps one backup of each request's KV cache on another worker. It leaves three gaps:
+      <ul>
+        <li>1. The backup can be on the <b>same machine</b>, so one machine crash destroys both copies.</li>
+        <li>2. Only <b>one backup</b> per request.</li>
+        <li>3. No support for <b>split prefill/decode serving</b>.</li>
+      </ul></li>
+    <li>My idea: <b>machine-aware, load-balanced</b> backup placement, and fault tolerance for split serving using the prefill-to-decode hand-off as a free backup.</li>
+  </ul>
+  <div class="box">
+    <p>Today: the simulation answers <b>where</b> to put backups. The lab experiments answer <b>how much</b> a backup is worth.</p>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>3</span></div>
+</div>
+
+<!-- 4 -->
+<div class="slide">
+  <h1>Simulation: what it models</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th style="width:30%">Setting</th><th>Value</th></tr>
+        <tr><td>Cluster</td><td>64 GPU workers; 2, 4 or 8 GPUs per machine</td></tr>
+        <tr><td>Requests</td><td>8 per worker, each with one backup on another worker</td></tr>
+        <tr><td>Failures</td><td>Random single GPUs (1&ndash;16) <i>or</i> whole machines (1&ndash;4)</td></tr>
+        <tr><td>Trials</td><td>400 per setting, fixed seed, mean &plusmn; 95% CI</td></tr>
+        <tr><td>Measured</td><td>% of interrupted requests whose backup was <b>also</b> lost</td></tr>
+      </table>
+    </div>
+    <div>
+      <table>
+        <tr><th style="width:44%">Placement rule</th><th>Where the backup goes</th></tr>
+        <tr><td>Fixed neighbour<br><span class="small">(D&eacute;j&agrave;Vu-style)</span></td><td>Always the next worker</td></tr>
+        <tr><td>Any other worker</td><td>A random other worker</td></tr>
+        <tr><td>Least-loaded<br><span class="small">(LUMEN-style, simplified)</span></td><td>Other worker holding the fewest backups</td></tr>
+        <tr><td><b>Machine-aware (mine)</b></td><td>Fewest backups, but always on a <b>different machine</b></td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="small" style="margin-top:16px">Code: sim/placement_sim.py &middot; Results: results/sim/2026-10-05_placement_sweep.csv (git f184e3e)</p>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>4</span></div>
+</div>
+
+<!-- 5 -->
+<div class="slide">
+  <h1>The simulator matches exact formulas</h1>
+  <div class="rule"></div>
+  <table>
+    <tr><th>Case (64 GPUs)</th><th>Rule</th><th class="num">Simulated</th><th class="num">Exact formula</th></tr>
+    <tr><td>16 random GPUs fail</td><td>Any other worker</td><td class="num">24.2%</td><td class="num">15/63 = 23.8%</td></tr>
+    <tr><td>1 machine fails (8 GPUs each)</td><td>Any other worker</td><td class="num">11.2%</td><td class="num">7/63 = 11.1%</td></tr>
+    <tr><td>1 machine fails (8 GPUs each)</td><td>Machine-aware</td><td class="num">0.0%</td><td class="num">0%</td></tr>
+    <tr><td>2 machines fail (8 GPUs each)</td><td>Machine-aware</td><td class="num">14.1%</td><td class="num">8/56 = 14.3%</td></tr>
+    <tr><td>1 machine fails (8 GPUs each)</td><td>Fixed neighbour</td><td class="num">87.5%</td><td class="num">7/8 = 87.5%</td></tr>
+  </table>
+  <div class="box">
+    <p>LUMEN reports that with 16 of 64 workers failed, <b>23.8%</b> of interrupted requests lost their backup (&sect;6.3). This is exactly 15/63: the chance that the backup holder is one of the other 15 failed workers. My simulator reproduces their number.</p>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>5</span></div>
+</div>
+
+<!-- 6 -->
+<div class="slide">
+  <h1>Simulation result 1: one whole machine crashes</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div class="fig" style="flex:1.15"><img src="../figures/fig2_single_machine_vs_k.png" alt=""></div>
+    <div>
+      <table>
+        <tr><th>GPUs per machine</th><th class="num">2</th><th class="num">4</th><th class="num">8</th></tr>
+        <tr><td>Fixed neighbour</td><td class="num">50%</td><td class="num">75%</td><td class="num">87.5%</td></tr>
+        <tr><td>LUMEN-style</td><td class="num">1.4%</td><td class="num">4.8%</td><td class="num">11.2%</td></tr>
+        <tr><td><b>Machine-aware</b></td><td class="num"><b>0%</b></td><td class="num"><b>0%</b></td><td class="num"><b>0%</b></td></tr>
+      </table>
+      <p class="small" style="margin-top:6px">Interrupted requests that lost their backup. CI at most &plusmn;0.4%.</p>
+      <ul style="margin-top:12px">
+        <li>More GPUs per machine means more backups land on the same machine, so more are lost.</li>
+        <li>With 8 GPUs per machine, LUMEN-style placement loses <b>11.2%</b> of backups.</li>
+        <li>Machine-aware placement never loses a backup to one machine crash.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>6</span></div>
+</div>
+
+<!-- 7 -->
+<div class="slide">
+  <h1>Simulation result 2: several machines crash at once</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div class="fig" style="flex:1.15"><img src="../figures/fig1_machine_failures_k8.png" alt=""></div>
+    <div>
+      <table>
+        <tr><th>Failed machines</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th></tr>
+        <tr><td>LUMEN-style</td><td class="num">11.2%</td><td class="num">23.9%</td><td class="num">36.6%</td><td class="num">49.3%</td></tr>
+        <tr><td><b>Machine-aware</b></td><td class="num"><b>0%</b></td><td class="num"><b>14.1%</b></td><td class="num"><b>28.7%</b></td><td class="num"><b>42.9%</b></td></tr>
+      </table>
+      <p class="small" style="margin-top:6px">64 GPUs, 8 per machine. CI at most &plusmn;0.4%.</p>
+      <ul style="margin-top:12px">
+        <li>Machine-aware is still better, but the gap shrinks as more machines fail.</li>
+        <li>Reason: the machine holding the backup can itself be one of the failed machines.</li>
+        <li>So <b>one backup is not enough</b> under multiple failures. This supports gap 2.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>7</span></div>
+</div>
+
+<!-- 8 -->
+<div class="slide">
+  <h1>Simulation results 3 and 4: where machine-awareness does not matter</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div>
+      <div class="fig"><img src="../figures/fig3_worker_failures_k2.png" alt=""></div>
+      <p style="margin-top:10px"><b>Random single-GPU crashes:</b> all rules lose about the same share (e.g. 23.7% vs 23.8% with 16 failed). Machine-awareness only helps when a whole machine fails.</p>
+    </div>
+    <div>
+      <div class="fig"><img src="../figures/fig4_imbalance_single_machine.png" alt=""></div>
+      <p style="margin-top:10px"><b>Recovery load:</b> after one 8-GPU machine crash, fixed neighbour puts 56&times; the fair share on one worker; machine-aware 3.3&times;, LUMEN-style 3.5&times;. Machine-awareness does not make the load worse.</p>
+    </div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>8</span></div>
+</div>
+
+<!-- 9 -->
+<div class="slide">
+  <h1>LUMEN re-checked against the paper (arXiv v1)</h1>
+  <div class="rule"></div>
+  <table>
+    <tr><th style="width:22%">Gap</th><th>What the paper says</th><th style="width:15%">Where</th></tr>
+    <tr><td>1. Same-machine backup</td><td>Backup candidates are all workers with space, "excluding the worker currently serving" the request. Its failure model includes node failures that take down all co-located workers. Its own 8-worker prototype has 2 workers per node.</td><td>&sect;4.2, &sect;2.2, &sect;6.1</td></tr>
+    <tr><td>2. One backup only</td><td>"maintains a single KV checkpoint per request &hellip; we defer multi-checkpoint replication to future work"</td><td>&sect;4.5</td></tr>
+    <tr><td>3. No split serving</td><td>Every worker runs prefill and decode together. Split (disaggregated) serving is not mentioned anywhere.</td><td>&sect;5</td></tr>
+  </table>
+  <div class="box">
+    <p><b>Two corrections to my earlier slides:</b> (1) LUMEN's "4&times; slower after one failure" comes from their <b>simulator</b>, not their real hardware (&sect;3.1). (2) Their 4-worker results use Qwen3-32B with <b>2 GPUs per worker</b> (&sect;6.1).</p>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>9</span></div>
+</div>
+
+<!-- 10 -->
+<div class="slide">
+  <h1>Lab setup</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div>
+      <table>
+        <tr><th style="width:36%">Item</th><th>Value</th></tr>
+        <tr><td>Machine</td><td>Dell Precision 3680, Windows 11</td></tr>
+        <tr><td>GPU</td><td>1 &times; NVIDIA RTX A4000, 16 GB</td></tr>
+        <tr><td>Linux</td><td>WSL2, Ubuntu 26.04 (vLLM needs Linux)</td></tr>
+        <tr><td>Serving system</td><td>vLLM 0.31.0</td></tr>
+        <tr><td>Model</td><td>Qwen2.5-1.5B-Instruct (also 0.5B and 3B in exp. 3)</td></tr>
+        <tr><td>Workload</td><td>Real user prompts (ShareGPT), random (Poisson) arrivals, 128 output tokens each</td></tr>
+      </table>
+    </div>
+    <div>
+      <p><b class="k">Problems I had to fix before any result:</b></p>
+      <ul>
+        <li>vLLM crashed at start-up: Windows adds a locked folder of another lab user to Linux's search path.</li>
+        <li>No C compiler, and one vLLM part needed the full CUDA toolkit: installed / switched to vLLM's built-in alternative.</li>
+        <li>At very high load (32 req/s) both servers silently slowed to almost zero. Fix: at most 64 requests running per server, the rest wait in a queue.</li>
+      </ul>
+      <p style="margin-top:10px"><b class="k">Checks passed:</b> a killed server frees its GPU memory (8.2 GB &rarr; 0) within 0.5 s; my router notices a crash in 0.03 s.</p>
+    </div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>10</span></div>
+</div>
+
+<!-- 11 -->
+<div class="slide">
+  <h1>Experiment design: two servers on one GPU, one is crashed</h1>
+  <div class="rule"></div>
+  <div class="flow" style="margin-bottom:22px">
+    <div class="b" style="width:200px"><div class="t">Load generator</div>real prompts,<br>5&ndash;16 requests/s</div>
+    <div class="arr">&rarr;</div>
+    <div class="b" style="width:180px"><div class="t">Router</div>round-robin,<br>skips dead servers</div>
+    <div class="arr">&rarr;</div>
+    <div class="gpu" style="width:330px">
+      <div class="lbl">RTX A4000 (40% of memory each)</div>
+      <div class="b blue" style="border:1.5px solid #2f5b8f;padding:8px"><div class="t">vLLM server 0</div>survives</div>
+      <div class="b red" style="padding:8px"><div class="t">vLLM server 1</div>killed at t = 60 s (SIGKILL)</div>
+    </div>
+    <div class="arr">&rarr;</div>
+    <div class="b" style="width:170px"><div class="t">Recorder</div>time of every token of every request</div>
+  </div>
+  <svg width="1164" height="120" viewBox="0 0 1164 120" style="display:block">
+    <rect x="0" y="40" width="32" height="30" fill="#e4e6ea"/>
+    <rect x="32" y="40" width="356" height="30" fill="#e8eff7" stroke="#2f5b8f"/>
+    <rect x="388" y="40" width="240" height="30" fill="#fbeceb" stroke="#c0392b"/>
+    <rect x="628" y="40" width="536" height="30" fill="#e8eff7" stroke="#2f5b8f"/>
+    <line x1="388" y1="28" x2="388" y2="82" stroke="#0b0b0b" stroke-width="2"/>
+    <line x1="628" y1="28" x2="628" y2="82" stroke="#0b0b0b" stroke-width="2" stroke-dasharray="5,4"/>
+    <text x="210" y="60" font-size="15" text-anchor="middle" fill="#1f2a44" font-family="Calibri, Arial">normal: both servers ("before")</text>
+    <text x="508" y="60" font-size="15" text-anchor="middle" fill="#c0392b" font-family="Calibri, Arial">only server 0</text>
+    <text x="896" y="60" font-size="15" text-anchor="middle" fill="#1f2a44" font-family="Calibri, Arial">both servers again ("recovered")</text>
+    <text x="388" y="20" font-size="15" text-anchor="middle" font-family="Calibri, Arial">kill (60 s)</text>
+    <text x="628" y="20" font-size="15" text-anchor="middle" font-family="Calibri, Arial">server 1 back (~97 s)</text>
+    <text x="0" y="100" font-size="14" fill="#555" font-family="Calibri, Arial">0 s</text>
+    <text x="1164" y="100" font-size="14" fill="#555" text-anchor="end" font-family="Calibri, Arial">180 s</text>
+  </svg>
+  <ul style="margin-top:8px">
+    <li>Requests that were on server 1 are re-sent to server 0 as prompt + text so far. Server 0 must <b>recompute their KV cache</b>. This is the "no backup" baseline.</li>
+    <li>Server 1 is restarted 5 s after the kill. Fresh servers for every run; 5 runs at 10 req/s, 3 runs at 16 req/s.</li>
+  </ul>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>11</span></div>
+</div>
+
+<!-- 12 -->
+<div class="slide">
+  <h1>Experiment 1: normal speed without any crash</h1>
+  <div class="rule"></div>
+  <table>
+    <tr><th>Load</th><th class="num">Wait for first token<br>(median)</th><th class="num">Wait for first token<br>(slowest 1%)</th><th class="num">Time per output token<br>(median)</th><th class="num">Output tokens<br>per second</th></tr>
+    <tr><td>5 req/s (light)</td><td class="num">0.095 &plusmn; 0.002 s</td><td class="num">0.28 &plusmn; 0.10 s</td><td class="num">32.6 &plusmn; 1.0 ms</td><td class="num">594 &plusmn; 12</td></tr>
+    <tr><td>10 req/s (medium)</td><td class="num">0.110 &plusmn; 0.002 s</td><td class="num">0.32 &plusmn; 0.03 s</td><td class="num">38.8 &plusmn; 1.1 ms</td><td class="num">1,212 &plusmn; 109</td></tr>
+    <tr><td>16 req/s (heavy)</td><td class="num">0.21 &plusmn; 0.13 s</td><td class="num">1.6 &plusmn; 1.0 s</td><td class="num">55.8 &plusmn; 1.4 ms</td><td class="num">1,899 &plusmn; 159</td></tr>
+  </table>
+  <p class="small" style="margin-top:6px">2 servers sharing the GPU, Qwen2.5-1.5B. Each load: 3 runs of 60 s, mean &plusmn; 95% CI. All 5,559 requests completed.</p>
+  <ul style="margin-top:14px">
+    <li>This is the "before" picture that the crash experiment is compared against.</li>
+    <li>Up to 10 req/s the system is relaxed. At 16 req/s it is close to its limit (about 20&ndash;24 req/s): the slowest requests wait over a second.</li>
+  </ul>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>12</span></div>
+</div>
+
+<!-- 13 -->
+<div class="slide">
+  <h1>Experiment 2: one crash, request by request</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div class="fig" style="flex:2.1"><img src="../figures/2026-10-05_kill_w1_r10_timeline.png" alt=""></div>
+    <div>
+      <p class="small">One run at 10 req/s. Each dot is one request.</p>
+      <ul>
+        <li><b>Orange dots:</b> requests that were on the crashed server. Their answer froze while server 0 recomputed their KV cache (bottom panel, up to 0.5 s).</li>
+        <li><b>Between the lines:</b> only server 0 is running. Other requests did <b>not</b> slow down; they got faster.</li>
+        <li><b>After ~97 s:</b> server 1 is back and latency returns to the "before" level.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>13</span></div>
+</div>
+
+<!-- 14 -->
+<div class="slide">
+  <h1>Experiment 2: what a crash costs without a backup</h1>
+  <div class="rule"></div>
+  <div class="cols">
+    <div style="flex:1.1">
+      <table>
+        <tr><th>Result</th><th class="num">10 req/s<br>(5 runs)</th><th class="num">16 req/s<br>(3 runs)</th></tr>
+        <tr><td>Requests cut off by the crash</td><td class="num">30 &plusmn; 10</td><td class="num">54 &plusmn; 30</td></tr>
+        <tr><td>Freeze of a cut-off request (mean)</td><td class="num">0.38 &plusmn; 0.15 s</td><td class="num">0.96 &plusmn; 0.78 s</td></tr>
+        <tr><td>Worst freeze in a run</td><td class="num">0.69 &plusmn; 0.44 s</td><td class="num">1.85 &plusmn; 0.89 s</td></tr>
+        <tr><td>Crash noticed after</td><td class="num">0.03 s</td><td class="num">0.03 s</td></tr>
+        <tr><td>Crashed server back after</td><td class="num">31.5 &plusmn; 0.4 s</td><td class="num">30.9 &plusmn; 0.7 s</td></tr>
+      </table>
+      <p class="small" style="margin-top:6px">All 17,631 requests completed. Mean &plusmn; 95% CI.</p>
+      <ul style="margin-top:10px">
+        <li>The freeze is the time to recompute the lost KV cache. It grows with load.</li>
+        <li>For about 31 s the system runs with one server fewer.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box warn" style="margin-top:0">
+        <p><b>Unexpected, and important:</b> the other users got <b>faster</b> after the crash (mean wait for first token 0.129 s &rarr; 0.068 s at 10 req/s).</p>
+        <p>Reason: both servers share one GPU. When one dies, the survivor gets the whole GPU.</p>
+        <p>So LUMEN's main effect, "one crash slows down everyone", <b>cannot appear on one GPU</b>. It needs servers on separate GPUs.</p>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>14</span></div>
+</div>
+
+<!-- 15 -->
+<div class="slide">
+  <h1>Experiment 3: restore from a copy vs recompute</h1>
+  <div class="rule"></div>
+  <p>Question: if a request's KV cache is lost, how much faster is it to copy a saved version back than to recompute it?</p>
+  <div class="flow" style="margin:18px 0 20px 0">
+    <div class="b" style="width:250px"><div class="t">1. Send prompt</div>KV computed from scratch<br><b>= recompute time</b></div>
+    <div class="arr">&rarr;</div>
+    <div class="b" style="width:230px"><div class="t">2. Send it again</div>KV still on the GPU<br>= reference (fastest)</div>
+    <div class="arr">&rarr;</div>
+    <div class="b red" style="width:230px"><div class="t">3. Wipe GPU cache</div>simulates the loss;<br>CPU copy stays</div>
+    <div class="arr">&rarr;</div>
+    <div class="b blue" style="width:250px"><div class="t">4. Send it again</div>KV copied back from CPU<br><b>= restore time</b></div>
+  </div>
+  <ul>
+    <li>The "saved copy" is vLLM's built-in KV offloading: it keeps copies of KV blocks in CPU memory (4 GB).</li>
+    <li>Prompt lengths 512 to 16,384 tokens; 10 prompts per length; 3 runs, each on a fresh server; models 0.5B, 1.5B and 3B.</li>
+    <li>For every request I checked vLLM's own counters to see where the KV came from. All 1,620 requests were served from the expected place.</li>
+  </ul>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>15</span></div>
+</div>
+
+<!-- 16 -->
+<div class="slide">
+  <h1>Experiment 3: restoring is 2&ndash;32&times; faster than recomputing</h1>
+  <div class="rule"></div>
+  <div class="fig"><img src="../figures/2026-10-05_rvr2_restore_vs_recompute.png" alt="" style="border:none"></div>
+  <div class="cols" style="margin-top:10px;gap:24px">
+    <div><p style="font-size:18px">Example, 16,384-token prompt: recompute 2.18 s, restore 0.095 s on the 1.5B model; 3.62 s vs 0.114 s on the 3B model.</p></div>
+    <div><p style="font-size:18px">Recompute time grows with the model's computation. Restore time grows only with the size of the KV cache. So the advantage grows with prompt length and model size.</p></div>
+  </div>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>16</span></div>
+</div>
+
+<!-- 17 -->
+<div class="slide">
+  <h1>How the three results fit together</h1>
+  <div class="rule"></div>
+  <div class="flow" style="margin:10px 0 26px 0">
+    <div class="b" style="width:350px;padding:16px"><div class="t">Without a backup</div>A crash freezes cut-off requests for 0.4&ndash;1 s on this small setup, and the server is gone for ~31 s.<br><span class="small">(Experiment 2)</span></div>
+    <div class="arr">&rarr;</div>
+    <div class="b blue" style="width:350px;padding:16px"><div class="t">With a backup</div>The lost KV cache comes back 2&ndash;32&times; faster than recomputing it.<br><span class="small">(Experiment 3)</span></div>
+    <div class="arr">&rarr;</div>
+    <div class="b" style="width:350px;padding:16px"><div class="t">Where to keep the backup</div>On a different machine: survives a machine crash (0% lost vs 11.2%).<br><span class="small">(Simulation)</span></div>
+  </div>
+  <div class="box">
+    <p><b>Conclusion so far:</b> backups are worth keeping, and where they are placed decides whether they survive. This is the case for machine-aware backup placement.</p>
+  </div>
+  <p style="margin-top:16px">The freeze in Experiment 2 is small only because the model is small and prompts are short. Experiment 3 shows recompute reaches 3.6 s for a 16k-token prompt on the 3B model, and it grows further for larger models.</p>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>17</span></div>
+</div>
+
+<!-- 18 -->
+<div class="slide">
+  <h1>Limits of these results</h1>
+  <div class="rule"></div>
+  <table>
+    <tr><th style="width:28%">Limit</th><th>Effect on the results</th></tr>
+    <tr><td>One GPU, shared by both servers</td><td>The "everyone slows down" effect cannot appear; real machine crashes can only be simulated.</td></tr>
+    <tr><td>Restore is from the same machine's CPU memory</td><td>A backup on another machine adds network time. <b>Estimate, not measured:</b> at 10 Gbps a 16k-token 1.5B restore would take ~0.47 s instead of 0.095 s, still ~4.6&times; faster than recompute.</td></tr>
+    <tr><td>WSL has no pinned memory</td><td>CPU&ndash;GPU copies are slower than on a native Linux server, so my restore times are pessimistic.</td></tr>
+    <tr><td>Small models (0.5B&ndash;3B)</td><td>Chosen to fit the 16 GB GPU. Larger models should favour restore even more (trend, not measured).</td></tr>
+    <tr><td>Experiment 3 is one request at a time</td><td>Under load both recompute and restore will be slower.</td></tr>
+    <tr><td>16 req/s crash runs: only 3</td><td>Wide confidence intervals; more runs needed before strong claims.</td></tr>
+  </table>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>18</span></div>
+</div>
+
+<!-- 19 -->
+<div class="slide">
+  <h1>Next steps</h1>
+  <div class="rule"></div>
+  <table>
+    <tr><th style="width:18%">When</th><th>What</th><th style="width:28%">Outcome</th></tr>
+    <tr><td>Mon 12 Oct</td><td>Review with initial results (these)</td><td>Your decision to continue</td></tr>
+    <tr><td>Wed 14 Oct</td><td>Mid-term report</td><td>Submitted on Blackboard</td></tr>
+    <tr><td>15&ndash;18 Oct</td><td>Read vLLM's KV offloading code (used in Experiment 3); design how to copy one request's KV cache to <b>another server</b></td><td>Design note</td></tr>
+    <tr><td>19&ndash;25 Oct</td><td>Build backup + restore for one request across two servers</td><td>Working demo</td></tr>
+    <tr><td><b>Fri 23 Oct</b></td><td><b>Check:</b> back up a request, kill its server, resume it from the backup</td><td>If it fails: simulation-focused study using my lab measurements</td></tr>
+    <tr><td>Late Oct &ndash; Nov</td><td>Placement policies in the prototype, then split prefill/decode</td><td>Final report 28 Nov</td></tr>
+  </table>
+  <p class="small" style="margin-top:14px">All plan items up to Fri 9 Oct are done. Every number in these slides comes from a results file in the project repository, with the exact command recorded.</p>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>19</span></div>
+</div>
+
+<!-- 20 -->
+<div class="slide">
+  <h1>Questions for you, sir</h1>
+  <div class="rule"></div>
+  <ul>
+    <li>Can I get <b>more GPUs, ideally on 2 or more separate machines</b>? Experiment 2 shows that one shared GPU hides the main effect of a crash, and machine crashes cannot be tested for real.</li>
+    <li>Are these results enough as the initial results for the 12 Oct review?</li>
+    <li>Next step: should I start building the backup mechanism inside vLLM, or first do more measurements?</li>
+    <li>Should the report title change from the Byzantine title on the proposal form?</li>
+    <li>If the results stay good, which venue do you prefer: SSS, MCSoC or EuroMLSys?</li>
+  </ul>
+  <div class="footer"><span>CSD493 Project-1 &nbsp;|&nbsp; Devansh Pandey</span><span>20</span></div>
+</div>
+
+</body>
+</html>

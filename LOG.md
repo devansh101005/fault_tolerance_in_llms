@@ -633,3 +633,30 @@ planning chats, so their times are approximate.
 - **Files changed:** `LOG.md`, `PLAN.md` (§0 progress), `lab/README.md` (new scripts)
 - **Next:** Sat 10 Oct: figures (TTFT vs length per model, log axes; crash timelines) and
   slides 13–14. End of session: GPU 0 MiB, no process of ours.
+
+### 2026-10-05 21:30 | machine: laptop | by: Claude | type: CORRECTION
+- **What:** Before building slides, recomputed the headline lab numbers from the raw
+  CSVs on the laptop (after Devansh's pull, repo at `ac76831`). Kill runs, reload times,
+  stalls and all restore-vs-recompute speedups match the lab entries exactly; 0 of 1,620
+  restore requests not served from the expected place.
+- **Correction (to the 19:37 entry):** the failure-baseline runs contain **17,631**
+  requests (9,016 at 10 req/s + 8,615 at 16 req/s), not 17,598 as written there. All ok.
+
+### 2026-10-05 21:45 | machine: laptop | by: Claude | type: CODE
+- **What:** Figures and a 20-slide deck for the meeting with Dr. Somani (6 Oct) and the
+  12 Oct review.
+  (1) New `lab/plot_rvr.py` → `figures/2026-10-05_rvr2_restore_vs_recompute.png` (left: 1.5B
+  TTFT of recompute / restore / GPU hit vs prompt length; right: speedup per model).
+  (2) Axis labels: `lab/analyze_lab.py` and `sim/plot_placement.py` now label log axes only at
+  1-2-5 steps as plain numbers (minor labels overlapped on slides). Regenerated
+  `figures/2026-10-05_kill_w1_r{10,16}_timeline.png` and `figures/fig4_*` from the same data;
+  the kill summary CSVs were rewritten byte-identical (checked with `cmp`).
+  (3) Deck `slides/2026-10-06_progress_meeting.{html,pdf}` (Chrome headless print), every
+  number taken from `results/` summaries, the LOG, or the LUMEN PDF; the network figure is
+  labelled as an estimate.
+- **Command(s):** `python lab/analyze_lab.py results/lab/2026-10-05_kill_w1_r10_s{1..5}.csv --tag 2026-10-05_kill_w1_r10 --fig-dir figures`
+  (same for r16 s1–3); `python sim/plot_placement.py --csv results/sim/2026-10-05_placement_sweep.csv`;
+  `python lab/plot_rvr.py`
+- **Files changed:** `lab/plot_rvr.py` (new), `lab/analyze_lab.py`, `sim/plot_placement.py`,
+  `figures/` (3 regenerated, 1 new), `slides/2026-10-06_progress_meeting.{html,pdf}` (new), `LOG.md`
+- **Next:** meeting 6 Oct; note his feedback in `docs/meetings/`.
