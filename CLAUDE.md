@@ -30,11 +30,13 @@ What happened so far, in order: `LOG.md`.
 
 ## 2. Start-of-session checklist (do this before any work)
 
-1. `git pull --rebase` — the repo is edited from two machines (laptop and lab).
+1. Ask Devansh whether he has run `git pull` (the repo is edited from two machines,
+   laptop and lab). **Claude never runs git commands that change the repo** — see §4 Git.
 2. Find out where you are and log it:
    - `hostname`
-   - `nvidia-smi -L` (if it fails or shows no GPU → you are on the **laptop**;
-     if it lists A100s or other GPUs → you are on the **lab** machine)
+   - `nvidia-smi -L`: the **laptop** (`DESKTOP-JCTT8NK`, Windows) shows a GeForce
+     GTX 1650; the **lab** machine is `CSELAB11-36`, a Windows 11 Enterprise PC (user `dp312`) with one
+     NVIDIA RTX A4000 16 GB; vLLM runs there inside WSL2 Ubuntu (once installed)
 3. Read `PLAN.md` → find today's date and the current task.
 4. Read the **last 10 entries** of `LOG.md` to see what happened last.
 5. Read `docs/OPEN_QUESTIONS.md` — some facts are still unconfirmed.
@@ -46,7 +48,8 @@ What happened so far, in order: `LOG.md`.
 1. Append a `LOG.md` entry (format in section 5).
 2. If a plan or decision changed, update `PLAN.md` / `docs/DECISIONS.md` too,
    and say so in the log entry.
-3. `git add -A && git commit -m "<short message>" && git push`.
+3. **Do not commit or push.** List the changed files for Devansh and suggest a
+   one-line commit message; he commits and pushes himself.
 4. On the lab machine: make sure no process you started is still holding a GPU
    unless Devansh asked to leave it running (check `nvidia-smi`).
 
@@ -78,14 +81,23 @@ What happened so far, in order: `LOG.md`.
   `CUDA_VISIBLE_DEVICES` explicitly). Check `nvidia-smi` before starting.
 - **Never kill a process you did not start.** Failure-injection experiments must
   only kill processes whose PIDs this repo's scripts launched and recorded.
-- Work inside the allotted slot (requested: 3–5 PM). Long runs go in `tmux` or
+- Work inside the allotted slot: **1 GPU, Mon–Fri 3–5 PM** (granted 5 Oct 2026). Long runs go in `tmux` or
   `nohup` with output written to files.
 - Never store model weights, datasets, or secrets in the repo. Hugging Face cache
   lives outside the repo (default `~/.cache/huggingface`).
 - Ask Devansh before any command that deletes files, changes system packages,
   or uses `sudo`.
 
+### Git (set by Devansh, 5 Oct 2026)
+- **Devansh makes every commit and push himself.** Claude never runs `git init`,
+  `add`, `commit`, `push`, `pull`, `remote` or any other command that changes the repo.
+  Read-only commands (`git status`, `git log`, `git diff`) are fine.
+- Stay strictly inside the scope Devansh names (e.g. "till Sunday" = only plan
+  items up to that date).
+
 ### Code and results
+- Open text files with `encoding="utf-8"` in Python (the Windows laptop defaults
+  to cp1252 and once truncated a file mid-write).
 - Every experiment script writes results to `results/<sim|lab>/` with a filename
   that includes the date and a short tag, e.g. `results/lab/2026-10-07_kill_w1.csv`.
 - Every results file must be reproducible: record the exact command, git commit

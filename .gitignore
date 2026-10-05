@@ -47,3 +47,6 @@ nohup.out
 # Personal tool settings
 .claude/settings.local.json
 desktop.ini
+
+# Personal study list (not part of the project record)
+docs/LEARNING_TOPICS.md

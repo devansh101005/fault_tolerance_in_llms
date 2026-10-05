@@ -10,8 +10,14 @@ in `LOG.md` with type `DECISION`.
 
 - Direction approved (2 Oct 2026). Advisor wants **initial results on Mon 12 Oct,
   10:30 AM** before full commitment.
-- GPU access requested from lab in-charge (Kalu sir): **2 GPUs, 3–5 PM**.
-  Status: `[WAITING FOR REPLY]`. Expected start: Mon 5 Oct.
+- GPU access from lab in-charge (Kalu sir): **granted 5 Oct — 1 GPU (not 2),
+  Mon–Fri 3–5 PM.** Lab PC (checked 5 Oct): Dell Precision 3680, **Windows 11
+  Enterprise, 1× NVIDIA RTX A4000 16 GB, 32 GB RAM, WSL not installed.** vLLM needs
+  Linux → WSL2 must be installed by an admin (Kalu sir). 16 GB rules out a 7B
+  model for 2 workers: use Qwen2.5-0.5B/1.5B.
+  With 1 GPU, the failure baseline runs **2 vLLM workers on the same GPU** (kill
+  one process); GPU- and machine-level failures stay in the simulation. Ask the
+  advisor for more GPUs.
 - 2 GPUs are probably on **one server** → whole-machine crashes can only be
   *emulated* for now. Say this clearly in slides and reports.
 

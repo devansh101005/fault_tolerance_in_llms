@@ -13,16 +13,14 @@ Move an item to "Resolved" (with date and answer) once it is answered, and log i
 
 ## To ask the lab in-charge (Kalu sir)
 
-- [ ] 2 GPUs, 3–5 PM — confirmed? Which GPU indices?
+- [ ] Which GPU index is mine? (1 GPU granted 5 Oct)
 - [ ] Login / access method for the lab machine.
 - [ ] Is internet access allowed (for pip, Hugging Face, Claude Code login)?
 - [ ] Permission to start and kill my own processes for failure experiments.
 
 ## Facts to verify
 
-- [ ] Lab GPU model and memory (A100 40 GB or 80 GB? earlier described as "32 GB",
-      which would suggest V100) — check with `nvidia-smi`.
-- [ ] Are the lab GPUs in one server or several?
+
 - [ ] Survey paper — fully or partly read? (`PROJECT_CONTEXT.md` §4)
 - [ ] GhostServe — full title, authors, link.
 - [ ] DéjàVu, DistServe, KevlarFlow — links in `RELATED_WORK.md`.
@@ -36,3 +34,6 @@ Move an item to "Resolved" (with date and answer) once it is answered, and log i
 - 2026-10-02 — Direction approved by advisor ("Yes, go ahead and proceed with this").
 - 2026-10-03 — Review moved to Mon 12 Oct, 10:30 AM. GPU request: 2 GPUs, 3–5 PM, via Kalu sir.
 - 2026-10-05 — LUMEN `Where` column filled from the arXiv v1 PDF (Claude). Two corrections: §3 numbers are simulated; 4-worker prototype = Qwen3-32B on 2 GPUs/worker. Devansh to spot-check.
+- 2026-10-05 — Kalu sir granted **1 GPU**, Mon–Fri 3–5 PM (requested 2).
+- 2026-10-05 — Lab PC: Dell Precision 3680, Windows 11 Enterprise, **1× NVIDIA RTX A4000 16 GB** (driver 596.71, CUDA 13.2), 32 GB RAM, WSL not installed, wired IP 10.58.0.53 (SNU.IN). One machine, one GPU.
+- 2026-10-05 — SSH is not allowed for UG students → work directly on the lab PC. Devansh has an admin PowerShell; installing WSL2 himself.

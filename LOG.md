@@ -194,3 +194,137 @@ planning chats, so their times are approximate.
 - **Files changed:** `results/sim/2026-10-05_placement_sweep.csv` (new), `figures/fig1..fig4_*.png`.
 - **Next:** Devansh commits these; all plan items through Sun 4 Oct are then done.
   Next plan item: Mon 5 Oct lab setup (`docs/LAB_SETUP.md`).
+
+### 2026-10-05 14:20 | machine: laptop | by: Devansh (reported) + Claude | type: DECISION
+- **What:** Kalu sir granted GPU access: **1 GPU** (2 were requested), Mon–Fri
+  3–5 PM. Today: meeting with Dr. Somani at 3 PM, then first lab session.
+- **Decision/Change:** D0 (GPU access by 7 Oct) is met, but with 1 GPU. Experiment 1
+  (failure baseline) will run 2 vLLM workers on the same GPU (e.g. `--gpus 0,0
+  --gpu-mem 0.4`) and kill one worker process. Model size is chosen after
+  `nvidia-smi` shows the GPU memory (7B ×2 needs ~80 GB; else use a 1.5B–3B model).
+  Caveat to state: when one worker dies, the survivor gets the whole GPU, so the
+  measured slowdown is smaller than with separate GPUs. Experiment 2
+  (restore vs recompute) needs only 1 GPU. `PLAN.md` §0 updated.
+- **Files changed:** `PLAN.md`, `docs/OPEN_QUESTIONS.md`
+- **Next:** Ask the advisor today for more GPUs (ideally on 2+ servers).
+
+### 2026-10-05 13:40 | machine: laptop | by: Claude | type: NOTE
+- **What:** Made a 15-slide progress deck for today's 3 PM meeting with Dr. Somani:
+  simulation setup, formula check, the four result figures with their numbers,
+  benefits and limits, LUMEN re-check (gaps with sections + two corrections), lab
+  scripts, the 1-GPU plan, plan to 12 Oct, questions. Same visual style as the
+  mid-sem deck. Every number is from `results/sim/2026-10-05_placement_sweep.csv`
+  (commit f184e3e), the `--check` output, or the LUMEN PDF (section cited).
+- **Command(s):** `chrome --headless=new --no-pdf-header-footer --print-to-pdf=slides/2026-10-05_progress_meeting.pdf file:///.../slides/2026-10-05_progress_meeting.html`
+- **Files changed:** `slides/2026-10-05_progress_meeting.html` (source), `slides/2026-10-05_progress_meeting.pdf`
+- **Next:** Meeting at 3 PM; write notes in `docs/meetings/2026-10-05_*.md`.
+
+### 2026-10-05 14:45 | machine: laptop | by: Devansh + Claude | type: MEETING
+- **What:** Dr. Somani emailed (2:00 PM) that he is outside for office work and
+  cannot meet today; asked for availability tomorrow. Reply drafted: free all day
+  6 Oct except 11 AM–12 PM, at his convenience.
+- **Decision/Change:** Today's meeting moved to 6 Oct (time TBD). The progress deck
+  `slides/2026-10-05_progress_meeting.pdf` will be used then. Full lab slot today.
+- **Next:** Lab 3–5 PM today: `docs/LAB_SETUP.md` §1–4.
+
+### 2026-10-05 14:55 | machine: laptop | by: Claude | type: DECISION
+- **What:** Before moving to the lab machine (where Claude's laptop memory is not
+  available), wrote Devansh's standing rules into `CLAUDE.md` so they travel with
+  the repo: Claude never runs git write commands (Devansh commits/pushes; replaces
+  the old "commit and push" end-of-session step and the `git pull --rebase` start
+  step); stay inside the scope Devansh names; open files as UTF-8. Also fixed the
+  laptop/lab detection rule (laptop has a GTX 1650) and the lab slot (1 GPU,
+  Mon–Fri 3–5 PM).
+- **Files changed:** `CLAUDE.md`
+- **Next:** Devansh commits + pushes, then on the lab machine: clone, start Claude
+  Code in the repo folder, say "Read CLAUDE.md and start the session checklist".
+
+### 2026-10-05 15:10 | machine: lab (first look) | by: Devansh (photo) + Claude | type: ISSUE
+- **What:** The lab machine is a **Dell Precision 3680 tower workstation** (from a
+  photo), not a rack GPU server. Devansh reports no bash and no VS Code on it, so it
+  is probably **Windows** `[UNVERIFIED]`. vLLM does not run on native Windows; it
+  needs Linux (WSL2 or Docker), which needs admin rights. GPU model still unknown
+  (a Precision 3680 usually has a workstation card, not an A100) `[UNVERIFIED]`.
+- **Decision/Change:** Proposed setup: Kalu sir enables WSL2 (Ubuntu) + OpenSSH
+  Server; Devansh works from his laptop via VS Code Remote-SSH, with Claude Code
+  running on the lab PC. `docs/LAB_SETUP.md` assumes a Linux server and will need a
+  Windows/WSL2 section once the facts are confirmed.
+- **Files changed:** `docs/OPEN_QUESTIONS.md`
+- **Next:** In the lab today run `nvidia-smi`, `systeminfo`, `wsl --status`,
+  `ipconfig`; ask Kalu sir for WSL2 + SSH + internet access.
+
+### 2026-10-05 16:11 | machine: lab | by: Devansh | type: SETUP
+- **What:** First hardware check on the lab PC (user `dp312`), PowerShell.
+- **Command(s):** `nvidia-smi`; `systeminfo | findstr /B /C:"OS Name" /C:"Total Physical Memory"`;
+  `wsl --status`; `ipconfig`
+- **Result:** Windows 11 Enterprise; **1× NVIDIA RTX A4000, 16376 MiB**, driver 596.71,
+  CUDA 13.2, WDDM, idle (0 MiB used, no processes); RAM 32,457 MB; **WSL not
+  installed**; wired Ethernet, IPv4 10.58.0.53/22, DNS suffix SNU.IN.
+  This corrects earlier assumptions (A100s / Linux server; corrects `PLAN.md` and
+  `docs/LAB_SETUP.md`, not a LOG entry).
+- **Decision/Change:** (1) vLLM needs Linux → ask Kalu sir (admin) to install WSL2
+  Ubuntu; optionally OpenSSH Server so Devansh can work from his laptop via VS Code
+  Remote-SSH. (2) 16 GB GPU: 7B fp16 weights alone are ~15 GB, so 2 workers on the
+  GPU must use a small model (Qwen2.5-0.5B or 1.5B) `[sizes approximate]`.
+  (3) KV-offload test limited by 32 GB host RAM (WSL2 gets half by default).
+  `PLAN.md` §0, `CLAUDE.md` machine rule, `docs/OPEN_QUESTIONS.md` updated.
+- **Next:** Admin installs WSL2 (needs reboot); then vLLM inside WSL2.
+
+### 2026-10-05 16:20 | machine: lab | by: Devansh + Claude | type: DECISION
+- **What:** SSH to lab PCs is not allowed for UG students, so remote work from the
+  laptop is off. Devansh has an admin PowerShell on the lab PC and installs WSL2
+  Ubuntu 24.04 himself; vLLM will run inside WSL2 using the Windows NVIDIA driver.
+- **Decision/Change:** Work directly at the lab PC in the Ubuntu (WSL2) terminal.
+  Repo lives in the Linux home (`~/fault_tolerance_in_llms`), not under `/mnt/c`.
+- **Files changed:** `docs/OPEN_QUESTIONS.md`
+- **Next:** `wsl --install -d Ubuntu-24.04`, reboot, Python venv + vLLM, test with
+  Qwen2.5-0.5B.
+
+### 2026-10-05 16:30 | machine: lab | by: Devansh | type: ISSUE
+- **What:** `wsl --install -d Ubuntu-24.04` (admin PowerShell) failed while
+  downloading the WSL package.
+- **Result:** `Downloading: Windows Subsystem for Linux 3.0.1` → `Internal server error (500).`
+  Server-side/network error during the download, not a problem with the PC.
+- **Next:** Retry with `--web-download`; if that fails, enable the WSL features with
+  DISM, reboot, and install the WSL MSI downloaded in the browser from GitHub.
+
+### 2026-10-05 16:35 | machine: lab | by: Devansh | type: SETUP
+- **What:** Retried the WSL install with `--web-download` (downloads from GitHub
+  instead of the Store); it worked.
+- **Command(s):** `wsl --install --web-download -d Ubuntu-24.04` (admin PowerShell)
+- **Result:** WSL 3.0.1 installed; Windows optional component VirtualMachinePlatform
+  enabled (DISM 10.0.26100.8972, image 10.0.26200.9457). Reboot required.
+  Ubuntu 24.04 itself is installed after the reboot.
+- **Next:** Reboot → re-run the same command if Ubuntu does not open → create the
+  Linux user → `nvidia-smi` inside Ubuntu.
+
+### 2026-10-05 16:45 | machine: lab (CSELAB11-36) | by: Devansh | type: SETUP
+- **What:** Installed Ubuntu 26.04.1 in WSL2 from the downloaded image
+  `ubuntu-26.04.1-wsl-amd64.wsl` (instead of the 24.04 Store package).
+- **Result:** "Distribution successfully installed" as `Ubuntu-26.04`; Linux user
+  `dp312` created; platform metrics opt-out. Lab PC hostname: **CSELAB11-36**.
+- **Next:** In Ubuntu: `cd ~`, `nvidia-smi`, `python3 --version`; in PowerShell
+  `wsl -l -v`. Then vLLM install (with `uv` + Python 3.12 if system Python ≥ 3.13).
+
+### 2026-10-05 16:47 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Devansh | type: SETUP
+- **What:** Verified the GPU inside WSL2 and checked Python.
+- **Command(s):** `nvidia-smi` and `python3 --version` (Ubuntu); `wsl -l -v` (PowerShell)
+- **Result:** GPU visible in WSL2: NVIDIA RTX A4000, 16376 MiB, 0 MiB used, driver
+  596.71 (Windows) / NVIDIA-SMI 595.83.02 (WSL), CUDA 13.2. `Ubuntu-26.04` running,
+  WSL VERSION 2. System Python **3.14.4** (too new for vLLM wheels `[UNVERIFIED]`) →
+  install vLLM in a Python 3.12 venv made with `uv`. Note: the WSL clock shows UTC
+  (11:14 while IST was ~16:44); timestamps written inside WSL are UTC until the
+  timezone is set.
+- **Next:** apt tools → `uv venv ~/venvs/csd493 --python 3.12` → `uv pip install vllm`.
+
+### 2026-10-05 16:56 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Devansh | type: SETUP
+- **What:** Installed base tools and vLLM in a Python 3.12 venv made with `uv`
+  (system Python 3.14.4 is too new).
+- **Command(s):** `sudo apt update && sudo apt install -y git tmux curl`;
+  `curl -LsSf https://astral.sh/uv/install.sh | sh`; `uv venv ~/venvs/csd493 --python 3.12`;
+  `source ~/venvs/csd493/bin/activate`; `uv pip install vllm` (inside tmux session `setup`)
+- **Result:** Internet works inside WSL (archive.ubuntu.com reachable). git 2.53.0,
+  tmux 3.6a, curl 8.18.0. Installed **vllm 0.31.0, torch 2.13.0, transformers 5.17.0,
+  triton 3.7.1** (read from the install output screenshot). Disk: 1024 GB available in WSL.
+- **Next:** clone repo into `~`, set timezone, first vLLM server with
+  Qwen2.5-0.5B-Instruct via `lab/workers.py`.
