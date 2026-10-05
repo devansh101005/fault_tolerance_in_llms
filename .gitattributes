@@ -1,0 +1,6 @@
+# Keep Unix line endings for code (scripts run on the Linux lab machine)
+*.py text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.json text eol=lf

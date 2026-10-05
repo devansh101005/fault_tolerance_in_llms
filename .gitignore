@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+*.pem
+
+# Models and big binaries — never commit
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+models/
+hf_cache/
+
+# Lab run outputs that are too big; keep summaries in results/
+lab/runs/*.out
+lab/runs/*.pids
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Mock-server test outputs (not results)
+lab/runs/mock/
+
+# Datasets and downloaded papers — never commit (size / copyright)
+data/
+ShareGPT*.json
+papers/
+*.arxiv.pdf
+
+# Logs from long lab runs (nohup / tmux redirection)
+nohup.out
+*.log
+
+# Office lock files (created while the .pptx is open)
+~$*
+
+# Personal tool settings
+.claude/settings.local.json
+desktop.ini
