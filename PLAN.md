@@ -24,7 +24,9 @@ in `LOG.md` with type `DECISION`.
   `--max-num-seqs 64`). **Wed 7 + Thu 8 Oct items also done** the same evening: failure baseline
   at 10 req/s × 5 and 16 req/s × 3 (`results/lab/2026-10-05_kill_w1_*`, LOG 19:37). Finding: on 1
   shared GPU the survivor gets faster, so the cost of a crash = stall of the interrupted
-  requests (~0.4 s / ~1 s) + ~31 s reload. Next: Fri 9 Oct restore-vs-recompute.
+  requests (~0.4 s / ~1 s) + ~31 s reload. **Fri 9 Oct item also done** (LOG 20:20): restoring
+  a KV cache from CPU is 2–32× faster than recomputing it (grows with prompt length and model
+  size; `results/lab/2026-10-05_rvr2_*_summary.csv`). Next: Sat 10 Oct figures + slides.
 - 2 GPUs are probably on **one server** → whole-machine crashes can only be
   *emulated* for now. Say this clearly in slides and reports.
 

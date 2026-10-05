@@ -1,0 +1,71 @@
+{
+  "run_id": "2026-10-05_rvr2_3b_s1",
+  "started_at": "2026-10-05 20:12:39",
+  "command": "lab/restore_vs_recompute.py run --launch 2026-10-05_rvr2_3b_s1 --run-id 2026-10-05_rvr2_3b_s1 --seed 1",
+  "settings": {
+    "cmd": "run",
+    "launch": "2026-10-05_rvr2_3b_s1",
+    "run_id": "2026-10-05_rvr2_3b_s1",
+    "seed": 1,
+    "lengths": [
+      512,
+      1024,
+      2048,
+      4096,
+      8192,
+      16384
+    ],
+    "prompts": 10,
+    "warmup": 2,
+    "out": "results/lab"
+  },
+  "model": "Qwen/Qwen2.5-3B-Instruct",
+  "launch": {
+    "launch": "2026-10-05_rvr2_3b_s1",
+    "mock": false,
+    "model": "Qwen/Qwen2.5-3B-Instruct",
+    "gpu_mem": 0.8,
+    "extra": [
+      "--kv-offloading-size",
+      "4",
+      "--max-num-seqs",
+      "64"
+    ],
+    "workers": [
+      {
+        "worker": 0,
+        "gpu": "0",
+        "port": 8001,
+        "log": "lab/runs/2026-10-05_rvr2_3b_s1_w0.out",
+        "cmd": [
+          "vllm",
+          "serve",
+          "Qwen/Qwen2.5-3B-Instruct",
+          "--port",
+          "8001",
+          "--gpu-memory-utilization",
+          "0.8",
+          "--kv-offloading-size",
+          "4",
+          "--max-num-seqs",
+          "64"
+        ],
+        "pid": 57700,
+        "started": 1791211299.5350907,
+        "ready_s": 60.06132984161377
+      }
+    ]
+  },
+  "environment": {
+    "host": "CSELAB11-36",
+    "platform": "Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.12.15",
+    "git": "dab1151",
+    "httpx": "0.28.1",
+    "vllm": "0.31.0",
+    "torch": "2.13.0",
+    "gpus": [
+      "0, NVIDIA RTX A4000, 16376 MiB, 596.71"
+    ]
+  }
+}

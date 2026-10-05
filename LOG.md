@@ -577,3 +577,59 @@ planning chats, so their times are approximate.
 - **Next:** for 12 Oct: these numbers + figures on slides 13–14 (Sat 10 Oct), with the shared-GPU
   caveat. Possible extra runs: more seeds at 16 req/s to settle (3); restore-vs-recompute
   (PLAN Fri 9 Oct). GPU at end: 0 MiB, no process of ours.
+
+### 2026-10-05 20:02 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: ISSUE
+- **What:** PLAN Fri 9 Oct (restore vs recompute), done on 5 Oct evening. New
+  `lab/restore_vs_recompute.py` and `lab/batch_rvr.sh`. vLLM 0.31.0 native KV offloading
+  (`--kv-offloading-size 4`, OffloadingConnector, 4.29 GB CPU buffer in /dev/shm) +
+  `VLLM_SERVER_DEV_MODE=1` for `POST /reset_prefix_cache` (empties the GPU cache only). Manual
+  check (2048 random tokens, Qwen2.5-1.5B): /metrics confirmed 2048/2048 tokens served from the
+  CPU copy after the GPU reset.
+- **Result / issue:** first 3-seed run (`results/lab/2026-10-05_rvr_1.5b_s{1,2,3}.*`) had noisy,
+  two-level TTFTs for short prompts (512 tokens: ~30 or ~105 ms even for GPU hits). Diagnosed
+  on a fresh worker: not a start-up effect, not caused by /metrics reads; caused by **idle
+  pauses**: 512-token TTFT median 55–56 ms back-to-back vs 97–101 ms with 0.7 s pauses (30
+  requests each, twice); the GPU drops to 240 MHz / P8 after 3 s idle (`nvidia-smi`). The
+  script slept 0.3 s before each measurement. Fix: poll the counters every 10 ms instead of
+  sleeping; retry the cache reset every 20 ms. **The `rvr_1.5b` files are superseded by
+  `rvr2_1.5b` (kept, not deleted).** Also: during seed 1 of that first run, the 3B model was
+  downloading in the background (Claude's mistake; it did not explain the noise, seen also in s2).
+- **Files changed:** new `lab/restore_vs_recompute.py`, new `lab/batch_rvr.sh`
+
+### 2026-10-05 20:20 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** Restore-from-CPU vs recompute of a lost KV cache, 3 models × 6 prompt lengths ×
+  10 random-token prompts × 3 seeds (fresh worker per seed), one request at a time on an idle
+  worker (1 worker, `--gpu-mem 0.8`), TTFT with max_tokens = 1. Per prompt: recompute (first
+  time) → gpu_hit (again) → reset GPU cache → cpu_restore. Every request checked with
+  /metrics: 1,620/1,620 served from the expected place.
+- **Command(s):** `lab/batch_rvr.sh Qwen/Qwen2.5-1.5B-Instruct 2026-10-05_rvr2_1.5b 1 2 3 && lab/batch_rvr.sh Qwen/Qwen2.5-0.5B-Instruct 2026-10-05_rvr2_0.5b 1 2 3 && lab/batch_rvr.sh Qwen/Qwen2.5-3B-Instruct 2026-10-05_rvr2_3b 1 2 3`
+  (20:03–20:18); `python lab/restore_vs_recompute.py summary results/lab/2026-10-05_rvr2_<m>_s{1,2,3}.csv --tag 2026-10-05_rvr2_<m>`.
+  Code: commit `dab1151` + the two new, uncommitted files above (`restore_vs_recompute.py`
+  sha256 prefix `5c030dd01f4e2caa`). Versions as in the 18:46 entry.
+- **Result:** per run the median over 10 prompts; table = mean ± 95 % CI over 3 runs (t, n = 3);
+  speedup = recompute / cpu_restore. Files `results/lab/2026-10-05_rvr2_{0.5b,1.5b,3b}_summary.csv`.
+
+  | prompt tokens | 0.5B recompute → restore (speedup) | 1.5B | 3B |
+  |---|---|---|---|
+  | 512 | 38 → 19 ms (2.0 ± 0.7×) | 59 → 26 ms (2.2 ± 0.4×) | 100 → 34 ms (2.9 ± 0.4×) |
+  | 1,024 | 69 → 22 ms (3.2 ± 0.9×) | 109 → 28 ms (3.9 ± 0.7×) | 197 → 36 ms (5.4 ± 0.2×) |
+  | 2,048 | 124 → 24 ms (5.1 ± 1.1×) | 209 → 31 ms (6.7 ± 1.2×) | 367 → 42 ms (8.8 ± 0.6×) |
+  | 4,096 | 222 → 27 ms (8.1 ± 1.6×) | 413 → 39 ms (10.5 ± 1.3×) | 769 → 52 ms (14.9 ± 1.1×) |
+  | 8,192 | 473 → 37 ms (12.7 ± 1.8×) | 893 → 57 ms (15.8 ± 1.2×) | 1605 → 75 ms (21.4 ± 0.5×) |
+  | 16,384 | 1111 → 59 ms (18.8 ± 4.1×) | 2179 → 95 ms (22.9 ± 0.3×) | 3619 → 114 ms (31.8 ± 1.5×) |
+
+  GPU-hit reference (KV already on GPU): 17–30 ms (0.5B), 24–37 ms (1.5B), 32–46 ms (3B); this
+  ~20–30 ms floor is HTTP + scheduling + one decode step, included in every condition.
+  **Findings:** restore beats recompute at every length; the gap grows with prompt length
+  (recompute ∝ length, restore close to the floor) and with model size (recompute grows with
+  model compute, restore with KV size: 12 / 28 / 36 KB per token for 0.5B / 1.5B / 3B, from the
+  model config files: 2 × layers × KV heads × head dim × 2 bytes).
+  **Limits:** restore is from the same machine's CPU RAM over PCIe, without pinned memory (WSL),
+  so slower than on a native Linux server; idle server, one request at a time; vLLM's prefix-
+  cache offloading stands in for "restore from backup" (same CPU → GPU block copy, not our system).
+  **Estimate, not measured:** a backup on another machine adds the network copy; at LUMEN's
+  10 Gbps (§6.1) a 16k-token 1.5B KV (470 MB) would take ~0.38 s, so restore ≈ 0.47 s vs
+  2.18 s recompute (~4.6×). `[ESTIMATE: bandwidth-only, ignores protocol overhead]`
+- **Files changed:** `LOG.md`, `PLAN.md` (§0 progress), `lab/README.md` (new scripts)
+- **Next:** Sat 10 Oct: figures (TTFT vs length per model, log axes; crash timelines) and
+  slides 13–14. End of session: GPU 0 MiB, no process of ours.

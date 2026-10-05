@@ -12,6 +12,9 @@ Written and tested on the laptop against a fake server on 2026-10-05 (see `LOG.m
 | `router.py` | Round-robin over live workers; marks a worker dead on a network error and alive again when `/health` answers. Imported by `loadgen.py`, not a separate proxy (see `docs/DECISIONS.md` D-08). |
 | `loadgen.py` | Poisson arrivals, streamed requests, one CSV row per request (TTFT, gaps, stall after a failure, which worker). Can kill a worker at a set time and restart it. Interrupted requests are re-sent as prompt + text so far (restart-from-scratch baseline). Writes `<run_id>.csv` + `<run_id>.meta.json` (command, git hash, versions, events). |
 | `analyze_lab.py` | Per-run summary (TTFT before/after the kill, requests hit, stall, detection delay, reload time) and mean ± 95% CI over runs (t-distribution); timeline figure. |
+| `batch_kill.sh` | Failure runs: per seed, fresh 2 workers (D-09 settings) → one `loadgen.py` run that kills worker 1 → stop. |
+| `restore_vs_recompute.py` | Experiment 2: TTFT of recompute vs GPU hit vs restore from CPU (vLLM KV offloading), checked with `/metrics`; `summary` gives mean ± CI over runs and the speedup. |
+| `batch_rvr.sh` | Experiment 2 runs: per seed, fresh single worker with `--kv-offloading-size 4` → `restore_vs_recompute.py run` → stop. |
 | `mock_vllm.py` | Fake vLLM server for laptop testing. **Never a source of results.** Mock runs write to `lab/runs/mock/` (git-ignored), never to `results/`. |
 
 ## Quick start
