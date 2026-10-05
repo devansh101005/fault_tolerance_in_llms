@@ -18,6 +18,10 @@ in `LOG.md` with type `DECISION`.
   With 1 GPU, the failure baseline runs **2 vLLM workers on the same GPU** (kill
   one process); GPU- and machine-level failures stay in the simulation. Ask the
   advisor for more GPUs.
+- **Progress 5 Oct (evening, lab):** WSL2 + vLLM 0.31.0 working; day-1 checks passed; the
+  **Tue 6 Oct item is done** (2 workers on GPU 0, normal latency at 5 / 10 / 16 req/s × 3 seeds,
+  `results/lab/2026-10-05_normal_*`). Settings: `docs/DECISIONS.md` D-09 (Qwen2.5-1.5B, not 7B;
+  `--max-num-seqs 64`). Next: Wed 7 Oct failure test as planned.
 - 2 GPUs are probably on **one server** → whole-machine crashes can only be
   *emulated* for now. Say this clearly in slides and reports.
 

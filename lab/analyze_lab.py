@@ -4,6 +4,10 @@ and draw the latency timeline around the kill.
 
 PER RUN (requests sent before --warmup seconds are ignored: connections are still warming up)
     before        requests sent in [warmup, kill)          -> normal service
+                  (no kill in the run: every request sent after warmup)
+    tpot          mean time per output token after the first, of the 'before' requests
+    out_tok_per_s output tokens of the 'before' requests / (last of them finished - warmup):
+                  close to rate x max_tokens while the GPU keeps up, flattens when it saturates
     after         requests sent in [kill, kill + window)   -> service while a worker is gone
     hit           requests that met a dead worker (fail_t not empty)
     interrupted   hit while the worker was already streaming to them
@@ -44,6 +48,7 @@ T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
 NORMAL, HIT, INK = "#2a78d6", "#eb6834", "#0b0b0b"  # dataviz reference palette slots 1, 2, text
 
 METRICS = ["n_requests", "n_ok", "ttft_before_mean", "ttft_before_p50", "ttft_before_p99",
+           "tpot_before_mean", "tpot_before_p50", "tpot_before_p99", "out_tok_per_s",
            "ttft_after_mean", "ttft_after_p99", "n_hit", "n_interrupted", "stall_mean",
            "stall_max", "detect_s", "reload_s", "client_lag_max"]
 
@@ -78,8 +83,9 @@ def load_run(csv_path):
     with open(csv_path) as fh:
         rows = list(csv.DictReader(fh))
     for r in rows:
-        for k in ("sched_t", "send_t", "ttft_s", "max_gap_s", "fail_t", "stall_s"):
-            r[k] = num(r[k])
+        for k in ("sched_t", "send_t", "finish_t", "ttft_s", "tpot_s", "max_gap_s", "fail_t",
+                  "stall_s", "out_chunks", "out_tokens"):
+            r[k] = num(r.get(k))  # .get: older CSVs have no out_tokens column
         r["interrupted"] = int(r["interrupted"])
     with open(csv_path[:-4] + ".meta.json") as fh:
         meta = json.load(fh)
@@ -94,7 +100,10 @@ def summarise(rows, meta, warmup, window):
     kill = first_event(meta, "kill")
     kill_t = kill["t"] if kill else math.inf
     ok = [r for r in rows if r["status"] == "ok" and r["ttft_s"] is not None]
-    before = [r["ttft_s"] for r in ok if warmup <= r["send_t"] < kill_t]
+    before_rows = [r for r in ok if warmup <= r["send_t"] < kill_t]
+    before = [r["ttft_s"] for r in before_rows]
+    tpots = [r["tpot_s"] for r in before_rows if r["tpot_s"] is not None]
+    span = max((r["finish_t"] for r in before_rows), default=warmup) - warmup
     after = [r["ttft_s"] for r in ok if kill_t <= r["send_t"] < kill_t + window]
     hit = [r for r in rows if r["fail_t"] is not None]
     stalls = [r["stall_s"] for r in hit if r["stall_s"] is not None]
@@ -108,6 +117,11 @@ def summarise(rows, meta, warmup, window):
         "run_id": meta["run_id"], "n_requests": len(rows), "n_ok": len(ok),
         "ttft_before_mean": mean(before), "ttft_before_p50": pct(before, 50),
         "ttft_before_p99": pct(before, 99),
+        "tpot_before_mean": mean(tpots), "tpot_before_p50": pct(tpots, 50),
+        "tpot_before_p99": pct(tpots, 99),
+        # out_tokens is missing in runs made before 2026-10-05 18:30; chunks were the best count then
+        "out_tok_per_s": (sum(r["out_tokens"] if r.get("out_tokens") is not None else r["out_chunks"]
+                              for r in before_rows) / span) if span > 0 else None,
         "ttft_after_mean": mean(after), "ttft_after_p99": pct(after, 99),
         "n_hit": len(hit), "n_interrupted": sum(r["interrupted"] for r in rows),
         "stall_mean": mean(stalls), "stall_max": max(stalls) if stalls else None,

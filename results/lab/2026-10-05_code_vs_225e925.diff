@@ -1,0 +1,312 @@
+diff --git a/lab/README.md b/lab/README.md
+index 584c87e..57b7f2e 100644
+--- a/lab/README.md
++++ b/lab/README.md
+@@ -31,13 +31,18 @@ python lab/loadgen.py --launch 2026-10-06_w2 --run-id 2026-10-07_kill_w1_r1 --ra
+ python lab/workers.py stop --launch 2026-10-06_w2
+ ```
+ 
+-## Check on day 1 in the lab `[UNVERIFIED until then]`
+-- The installed vLLM accepts `ignore_eos` on `/v1/completions`.
+-- After `workers.py kill`, `nvidia-smi` shows that GPU's memory freed, i.e. the whole
+-  vLLM process tree died. Look at the tree first: `ps -o pid,pgid,cmd --forest -u $USER`.
+-- vLLM streams about one token per chunk (`out_chunks` close to `--max-tokens`).
+-- Detection delay (`detect_s`) is small on Linux. On the Windows laptop it is ~1 s
+-  only because `taskkill` is slow.
++## Check on day 1 in the lab (checked 2026-10-05 on CSELAB11-36, vLLM 0.31.0 — see LOG.md)
++- ✅ The installed vLLM accepts `ignore_eos` on `/v1/completions` (200/200 tokens generated).
++- ✅ After `workers.py kill`, `nvidia-smi` shows that GPU's memory freed (8219 → 0 MiB),
++  i.e. the whole vLLM process tree died. Tree: `vllm serve` (group leader) →
++  `VLLM::EngineCore` + a multiprocessing resource tracker, all in one process group.
++- ✅ vLLM streams one token per chunk (100 chunks for 100 tokens).
++- ⬜ Detection delay (`detect_s`) is small on Linux. Needs a `loadgen.py` run with 2 workers.
++  On the Windows laptop it is ~1 s only because `taskkill` is slow.
++
++**WSL2 notes (lab PC):** `workers.py` drops the Windows `/mnt/...` folders from the workers'
++PATH and sets `VLLM_USE_FLASHINFER_SAMPLER=0` (no CUDA toolkit installed). `gcc`
++(`build-essential`) must be installed. Why: LOG.md, 2026-10-05 17:44–17:52.
+ 
+ ## Experiment 1 — failure baseline (target: Wed 7 Oct)
+ 1. Launch 2 workers (Qwen2.5-7B-Instruct), router, load generator at a steady rate.
+diff --git a/lab/analyze_lab.py b/lab/analyze_lab.py
+index 79dc673..6613b4d 100644
+--- a/lab/analyze_lab.py
++++ b/lab/analyze_lab.py
+@@ -4,6 +4,10 @@ and draw the latency timeline around the kill.
+ 
+ PER RUN (requests sent before --warmup seconds are ignored: connections are still warming up)
+     before        requests sent in [warmup, kill)          -> normal service
++                  (no kill in the run: every request sent after warmup)
++    tpot          mean time per output token after the first, of the 'before' requests
++    out_tok_per_s output tokens of the 'before' requests / (last of them finished - warmup):
++                  close to rate x max_tokens while the GPU keeps up, flattens when it saturates
+     after         requests sent in [kill, kill + window)   -> service while a worker is gone
+     hit           requests that met a dead worker (fail_t not empty)
+     interrupted   hit while the worker was already streaming to them
+@@ -44,6 +48,7 @@ T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
+ NORMAL, HIT, INK = "#2a78d6", "#eb6834", "#0b0b0b"  # dataviz reference palette slots 1, 2, text
+ 
+ METRICS = ["n_requests", "n_ok", "ttft_before_mean", "ttft_before_p50", "ttft_before_p99",
++           "tpot_before_mean", "tpot_before_p50", "tpot_before_p99", "out_tok_per_s",
+            "ttft_after_mean", "ttft_after_p99", "n_hit", "n_interrupted", "stall_mean",
+            "stall_max", "detect_s", "reload_s", "client_lag_max"]
+ 
+@@ -78,8 +83,9 @@ def load_run(csv_path):
+     with open(csv_path) as fh:
+         rows = list(csv.DictReader(fh))
+     for r in rows:
+-        for k in ("sched_t", "send_t", "ttft_s", "max_gap_s", "fail_t", "stall_s"):
+-            r[k] = num(r[k])
++        for k in ("sched_t", "send_t", "finish_t", "ttft_s", "tpot_s", "max_gap_s", "fail_t",
++                  "stall_s", "out_chunks", "out_tokens"):
++            r[k] = num(r.get(k))  # .get: older CSVs have no out_tokens column
+         r["interrupted"] = int(r["interrupted"])
+     with open(csv_path[:-4] + ".meta.json") as fh:
+         meta = json.load(fh)
+@@ -94,7 +100,10 @@ def summarise(rows, meta, warmup, window):
+     kill = first_event(meta, "kill")
+     kill_t = kill["t"] if kill else math.inf
+     ok = [r for r in rows if r["status"] == "ok" and r["ttft_s"] is not None]
+-    before = [r["ttft_s"] for r in ok if warmup <= r["send_t"] < kill_t]
++    before_rows = [r for r in ok if warmup <= r["send_t"] < kill_t]
++    before = [r["ttft_s"] for r in before_rows]
++    tpots = [r["tpot_s"] for r in before_rows if r["tpot_s"] is not None]
++    span = max((r["finish_t"] for r in before_rows), default=warmup) - warmup
+     after = [r["ttft_s"] for r in ok if kill_t <= r["send_t"] < kill_t + window]
+     hit = [r for r in rows if r["fail_t"] is not None]
+     stalls = [r["stall_s"] for r in hit if r["stall_s"] is not None]
+@@ -108,6 +117,11 @@ def summarise(rows, meta, warmup, window):
+         "run_id": meta["run_id"], "n_requests": len(rows), "n_ok": len(ok),
+         "ttft_before_mean": mean(before), "ttft_before_p50": pct(before, 50),
+         "ttft_before_p99": pct(before, 99),
++        "tpot_before_mean": mean(tpots), "tpot_before_p50": pct(tpots, 50),
++        "tpot_before_p99": pct(tpots, 99),
++        # out_tokens is missing in runs made before 2026-10-05 18:30; chunks were the best count then
++        "out_tok_per_s": (sum(r["out_tokens"] if r.get("out_tokens") is not None else r["out_chunks"]
++                              for r in before_rows) / span) if span > 0 else None,
+         "ttft_after_mean": mean(after), "ttft_after_p99": pct(after, 99),
+         "n_hit": len(hit), "n_interrupted": sum(r["interrupted"] for r in rows),
+         "stall_mean": mean(stalls), "stall_max": max(stalls) if stalls else None,
+diff --git a/lab/loadgen.py b/lab/loadgen.py
+index 167b083..d5f2adc 100644
+--- a/lab/loadgen.py
++++ b/lab/loadgen.py
+@@ -15,6 +15,7 @@ WHAT IT DOES
+       workers.py, so only our own PIDs). --restart-after S restarts it S seconds later and
+       records the reload time.
+     - Every request asks for exactly --max-tokens tokens (ignore_eos), so runs are comparable.
++    - A read timeout (no data for 60 s) is NOT treated as a crash: status "timeout", no resend.
+ 
+ OUTPUT (all times are seconds since the run started, t = 0)
+     <out>/<run_id>.csv        one row per request
+@@ -29,7 +30,10 @@ CSV COLUMNS
+     fail_t                 when this request first hit a dead worker (empty if never)
+     interrupted            1 if a worker died while serving it (stream had started)
+     stall_s                time from fail_t to the next token
+-    out_chunks             streamed chunks received (~ tokens; vLLM usually sends one token per chunk)
++    out_tokens             output tokens received, counted from the token ids vLLM sends with each
++                           chunk (return_token_ids); mock server: one per chunk
++    out_chunks             streamed chunks received. Under load vLLM can pack several tokens into one
++                           chunk, so this can be < out_tokens (seen on the lab PC, LOG 2026-10-05)
+ 
+ USAGE
+     python lab/loadgen.py --launch test --run-id mock_smoke --rate 4 --duration 20 \
+@@ -55,7 +59,8 @@ import workers
+ from router import Router
+ 
+ COLUMNS = ["req_id", "prompt_chars", "sched_t", "send_t", "first_token_t", "finish_t",
+-           "ttft_s", "e2e_s", "tpot_s", "max_gap_s", "out_chunks", "attempts", "interrupted",
++           "ttft_s", "e2e_s", "tpot_s", "max_gap_s", "out_tokens", "out_chunks", "attempts",
++           "interrupted",
+            "fail_t", "resume_t", "stall_s", "first_worker", "last_worker", "status"]
+ 
+ 
+@@ -92,7 +97,7 @@ def arrival_times(rate, duration, rng):
+ async def run_request(i, prompt, sched_t, ctx):
+     await asyncio.sleep(max(0.0, sched_t - ctx.clock()))
+     send_t = ctx.clock()
+-    text, chunks, attempts, interrupted, status = "", 0, 0, 0, "ok"
++    text, tokens, chunks, attempts, interrupted, status = "", 0, 0, 0, 0, "ok"
+     first_t = fail_t = resume_t = last_t = None
+     max_gap = 0.0
+     used = []
+@@ -107,9 +112,10 @@ async def run_request(i, prompt, sched_t, ctx):
+             continue
+         attempts += 1
+         used.append(url.rsplit(":", 1)[1])
+-        body = {"model": ctx.model, "prompt": prompt + text, "max_tokens": ctx.max_tokens - chunks,
++        body = {"model": ctx.model, "prompt": prompt + text, "max_tokens": ctx.max_tokens - tokens,
+                 "stream": True, "temperature": 0.0,
+-                "ignore_eos": True}  # vLLM extra parameter [VERIFY on installed version]
++                "ignore_eos": True,         # vLLM extras, both checked on vLLM 0.31.0 (LOG 2026-10-05)
++                "return_token_ids": True}
+         opened = False
+         try:
+             async with ctx.client.stream("POST", url + "/v1/completions", json=body) as r:
+@@ -125,7 +131,8 @@ async def run_request(i, prompt, sched_t, ctx):
+                         done = True
+                         break
+                     for c in json.loads(line[6:]).get("choices", []):
+-                        if not c.get("text"):
++                        n = len(c.get("token_ids") or []) or (1 if c.get("text") else 0)
++                        if n == 0:
+                             continue
+                         t = ctx.clock()
+                         if first_t is None:
+@@ -135,17 +142,23 @@ async def run_request(i, prompt, sched_t, ctx):
+                         if fail_t is not None and resume_t is None:
+                             resume_t = t
+                         last_t = t
+-                        text += c["text"]
++                        text += c.get("text") or ""
++                        tokens += n
+                         chunks += 1
+                 if done:
+                     break
+                 raise httpx.RemoteProtocolError("stream ended without [DONE]")
++        except httpx.ReadTimeout:
++            # The worker is alive but too slow (overloaded). A crash shows up as a connection
++            # reset/refused, not a timeout. Resending would only add load, so record and stop.
++            status = "timeout"
++            break
+         except (httpx.TransportError, json.JSONDecodeError):
+             ctx.router.mark_dead(url)
+             interrupted = interrupted or int(opened)
+             if fail_t is None:
+                 fail_t = ctx.clock()
+-            if chunks >= ctx.max_tokens:  # all tokens arrived, only the end marker was lost
++            if tokens >= ctx.max_tokens:  # all tokens arrived, only the end marker was lost
+                 break
+ 
+     finish_t = ctx.clock()
+@@ -155,8 +168,8 @@ async def run_request(i, prompt, sched_t, ctx):
+         "first_token_t": r3(first_t), "finish_t": r3(finish_t),
+         "ttft_s": r3(first_t - send_t) if first_t is not None else None,
+         "e2e_s": r3(finish_t - send_t),
+-        "tpot_s": r3((last_t - first_t) / (chunks - 1)) if chunks > 1 else None,
+-        "max_gap_s": r3(max_gap), "out_chunks": chunks, "attempts": attempts,
++        "tpot_s": r3((last_t - first_t) / (tokens - 1)) if tokens > 1 else None,
++        "max_gap_s": r3(max_gap), "out_tokens": tokens, "out_chunks": chunks, "attempts": attempts,
+         "interrupted": interrupted, "fail_t": r3(fail_t), "resume_t": r3(resume_t),
+         "stall_s": r3(resume_t - fail_t) if resume_t is not None else None,
+         "first_worker": used[0] if used else None, "last_worker": used[-1] if used else None,
+diff --git a/lab/workers.py b/lab/workers.py
+index c963095..e3509bd 100644
+--- a/lab/workers.py
++++ b/lab/workers.py
+@@ -17,6 +17,7 @@ we read nvidia-smi and refuse if a chosen GPU already has >1000 MiB in use.
+ 
+ USAGE
+     python lab/workers.py launch  --launch 2026-10-06_w2 --gpus 0,1 --model Qwen/Qwen2.5-0.5B-Instruct
++    python lab/workers.py launch  --launch 2026-10-06_w2 --gpus 0,0 --gpu-mem 0.4 --stagger  # 2 workers, 1 GPU
+     python lab/workers.py launch  --launch test --mock --n 2     # laptop: fake servers
+     python lab/workers.py status  --launch test
+     python lab/workers.py kill    --launch test --worker 1        # simulated crash (SIGKILL)
+@@ -66,6 +67,16 @@ def command(state, w):
+ def start(state, w):
+     """Start worker w in its own process group; record its PID and start time in w."""
+     env = os.environ.copy()
++    if not IS_WIN:
++        # WSL2 appends the Windows PATH (/mnt/c/...). On the lab PC one of those folders belongs to
++        # another user and is unreadable, so looking up a missing program (torch.compile runs
++        # `nvcc --version`) fails with PermissionError instead of "not found" and vLLM crashes at
++        # startup (LOG 2026-10-05). The workers need nothing from Windows, so drop those entries.
++        env["PATH"] = os.pathsep.join(d for d in env.get("PATH", "").split(os.pathsep)
++                                      if not d.startswith("/mnt/"))
++        # FlashInfer's top-k/top-p sampler compiles a CUDA kernel on first use, which needs the
++        # full CUDA toolkit (nvcc); the lab PC has only the driver. Use vLLM's PyTorch sampler.
++        env.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
+     if w["gpu"] is not None:
+         env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"  # so GPU numbers mean the same as in nvidia-smi
+         env["CUDA_VISIBLE_DEVICES"] = w["gpu"]
+@@ -88,11 +99,14 @@ def healthy(port):
+         return False
+ 
+ 
+-def wait_healthy(port, since, timeout):
+-    """Wait until /health answers. Return seconds since `since`, or None on timeout."""
++def wait_healthy(port, since, timeout, alive=lambda: True):
++    """Wait until /health answers. Return seconds since `since`, or None on timeout or if
++    alive() says the worker process has died (so a crash at startup is seen at once)."""
+     while time.time() - since < timeout:
+         if healthy(port):
+             return time.time() - since
++        if not alive():
++            return None
+         time.sleep(0.5)
+     return None
+ 
+@@ -115,6 +129,19 @@ def is_ours(state, w):
+         return False
+ 
+ 
++def still_running(state, w):
++    """Used only while waiting for a worker we just started: False once it has exited.
++    Not a safety check: right after start, /proc/<pid>/cmdline is empty for a few ms
++    (seen on the lab PC, LOG 2026-10-05), so is_ours() would wrongly say "not ours"."""
++    if IS_WIN:
++        return is_ours(state, w)
++    try:
++        with open(f"/proc/{w['pid']}/stat") as fh:
++            return fh.read().rsplit(")", 1)[1].split()[0] != "Z"  # Z = exited, not yet reaped
++    except OSError:
++        return False
++
++
+ def gpus_free(gpus, limit_mib=1000):
+     """Print memory used on the chosen GPUs; False if any is busy or nvidia-smi is missing."""
+     try:
+@@ -152,7 +179,7 @@ def restart(state, w, timeout):
+         raise RuntimeError(f"worker {w['worker']} is still running")
+     start(state, w)
+     save(state)
+-    w["ready_s"] = wait_healthy(w["port"], w["started"], timeout)
++    w["ready_s"] = wait_healthy(w["port"], w["started"], timeout, lambda: still_running(state, w))
+     save(state)
+     return w["ready_s"]
+ 
+@@ -190,18 +217,29 @@ def cmd_launch(a):
+             sys.exit("a chosen GPU looks busy (or nvidia-smi failed). Check nvidia-smi; --force to override.")
+     state = dict(launch=a.launch, mock=a.mock, model=a.model, gpu_mem=a.gpu_mem,
+                  extra=shlex.split(a.extra), workers=[])
++    def wait(w):
++        w["ready_s"] = wait_healthy(w["port"], w["started"], a.timeout, lambda: still_running(state, w))
++        save(state)
++        print(f"worker {w['worker']}: " + (f"ready after {w['ready_s']:.1f} s" if w["ready_s"]
++                                           else f"NOT ready (exited, or timeout {a.timeout} s) -- see {w['log']}"))
++        return w["ready_s"]
++
+     for i, g in enumerate(gpus):
+         w = dict(worker=i, gpu=g, port=a.base_port + i,
+                  log=os.path.join(RUNS, f"{a.launch}_w{i}.out"))
+         state["workers"].append(w)
+         start(state, w)
++        save(state)
+         print(f"worker {i}: gpu={g} port={w['port']} pid={w['pid']} log={w['log']}")
+-    save(state)
+-    for w in state["workers"]:
+-        w["ready_s"] = wait_healthy(w["port"], w["started"], a.timeout)
+-        print(f"worker {w['worker']}: " + (f"ready after {w['ready_s']:.1f} s" if w["ready_s"]
+-                                           else f"NOT ready after {a.timeout} s -- see {w['log']}"))
+-    save(state)
++        # --stagger: start the next worker only once this one is ready. Needed when several
++        # workers share one GPU: vLLM checks free GPU memory while starting, and two workers
++        # loading at the same moment can make that check fail.
++        if a.stagger and not wait(w):
++            sys.exit("stopping the launch: this worker did not come up (others already started "
++                     "keep running -- use `stop`)")
++    if not a.stagger:
++        for w in state["workers"]:
++            wait(w)
+ 
+ 
+ def cmd_status(a):
+@@ -249,6 +287,8 @@ def main():
+             p.add_argument("--base-port", type=int, default=8001)
+             p.add_argument("--extra", default="", help='extra args for vllm serve, e.g. "--max-model-len 8192"')
+             p.add_argument("--force", action="store_true")
++            p.add_argument("--stagger", action="store_true",
++                           help="start workers one after another (use when they share a GPU)")
+     a = ap.parse_args()
+     {"launch": cmd_launch, "status": cmd_status, "kill": cmd_kill,
+      "restart": cmd_restart, "stop": cmd_stop}[a.cmd](a)

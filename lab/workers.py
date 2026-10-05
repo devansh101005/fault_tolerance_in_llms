@@ -17,6 +17,7 @@ we read nvidia-smi and refuse if a chosen GPU already has >1000 MiB in use.
 
 USAGE
     python lab/workers.py launch  --launch 2026-10-06_w2 --gpus 0,1 --model Qwen/Qwen2.5-0.5B-Instruct
+    python lab/workers.py launch  --launch 2026-10-06_w2 --gpus 0,0 --gpu-mem 0.4 --stagger  # 2 workers, 1 GPU
     python lab/workers.py launch  --launch test --mock --n 2     # laptop: fake servers
     python lab/workers.py status  --launch test
     python lab/workers.py kill    --launch test --worker 1        # simulated crash (SIGKILL)
@@ -66,6 +67,16 @@ def command(state, w):
 def start(state, w):
     """Start worker w in its own process group; record its PID and start time in w."""
     env = os.environ.copy()
+    if not IS_WIN:
+        # WSL2 appends the Windows PATH (/mnt/c/...). On the lab PC one of those folders belongs to
+        # another user and is unreadable, so looking up a missing program (torch.compile runs
+        # `nvcc --version`) fails with PermissionError instead of "not found" and vLLM crashes at
+        # startup (LOG 2026-10-05). The workers need nothing from Windows, so drop those entries.
+        env["PATH"] = os.pathsep.join(d for d in env.get("PATH", "").split(os.pathsep)
+                                      if not d.startswith("/mnt/"))
+        # FlashInfer's top-k/top-p sampler compiles a CUDA kernel on first use, which needs the
+        # full CUDA toolkit (nvcc); the lab PC has only the driver. Use vLLM's PyTorch sampler.
+        env.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
     if w["gpu"] is not None:
         env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"  # so GPU numbers mean the same as in nvidia-smi
         env["CUDA_VISIBLE_DEVICES"] = w["gpu"]
@@ -88,11 +99,14 @@ def healthy(port):
         return False
 
 
-def wait_healthy(port, since, timeout):
-    """Wait until /health answers. Return seconds since `since`, or None on timeout."""
+def wait_healthy(port, since, timeout, alive=lambda: True):
+    """Wait until /health answers. Return seconds since `since`, or None on timeout or if
+    alive() says the worker process has died (so a crash at startup is seen at once)."""
     while time.time() - since < timeout:
         if healthy(port):
             return time.time() - since
+        if not alive():
+            return None
         time.sleep(0.5)
     return None
 
@@ -112,6 +126,19 @@ def is_ours(state, w):
             cmdline = fh.read().decode(errors="replace")
         return marker in cmdline and os.getpgid(pid) == pid
     except (OSError, ProcessLookupError):
+        return False
+
+
+def still_running(state, w):
+    """Used only while waiting for a worker we just started: False once it has exited.
+    Not a safety check: right after start, /proc/<pid>/cmdline is empty for a few ms
+    (seen on the lab PC, LOG 2026-10-05), so is_ours() would wrongly say "not ours"."""
+    if IS_WIN:
+        return is_ours(state, w)
+    try:
+        with open(f"/proc/{w['pid']}/stat") as fh:
+            return fh.read().rsplit(")", 1)[1].split()[0] != "Z"  # Z = exited, not yet reaped
+    except OSError:
         return False
 
 
@@ -152,7 +179,7 @@ def restart(state, w, timeout):
         raise RuntimeError(f"worker {w['worker']} is still running")
     start(state, w)
     save(state)
-    w["ready_s"] = wait_healthy(w["port"], w["started"], timeout)
+    w["ready_s"] = wait_healthy(w["port"], w["started"], timeout, lambda: still_running(state, w))
     save(state)
     return w["ready_s"]
 
@@ -190,18 +217,29 @@ def cmd_launch(a):
             sys.exit("a chosen GPU looks busy (or nvidia-smi failed). Check nvidia-smi; --force to override.")
     state = dict(launch=a.launch, mock=a.mock, model=a.model, gpu_mem=a.gpu_mem,
                  extra=shlex.split(a.extra), workers=[])
+    def wait(w):
+        w["ready_s"] = wait_healthy(w["port"], w["started"], a.timeout, lambda: still_running(state, w))
+        save(state)
+        print(f"worker {w['worker']}: " + (f"ready after {w['ready_s']:.1f} s" if w["ready_s"]
+                                           else f"NOT ready (exited, or timeout {a.timeout} s) -- see {w['log']}"))
+        return w["ready_s"]
+
     for i, g in enumerate(gpus):
         w = dict(worker=i, gpu=g, port=a.base_port + i,
                  log=os.path.join(RUNS, f"{a.launch}_w{i}.out"))
         state["workers"].append(w)
         start(state, w)
+        save(state)
         print(f"worker {i}: gpu={g} port={w['port']} pid={w['pid']} log={w['log']}")
-    save(state)
-    for w in state["workers"]:
-        w["ready_s"] = wait_healthy(w["port"], w["started"], a.timeout)
-        print(f"worker {w['worker']}: " + (f"ready after {w['ready_s']:.1f} s" if w["ready_s"]
-                                           else f"NOT ready after {a.timeout} s -- see {w['log']}"))
-    save(state)
+        # --stagger: start the next worker only once this one is ready. Needed when several
+        # workers share one GPU: vLLM checks free GPU memory while starting, and two workers
+        # loading at the same moment can make that check fail.
+        if a.stagger and not wait(w):
+            sys.exit("stopping the launch: this worker did not come up (others already started "
+                     "keep running -- use `stop`)")
+    if not a.stagger:
+        for w in state["workers"]:
+            wait(w)
 
 
 def cmd_status(a):
@@ -249,6 +287,8 @@ def main():
             p.add_argument("--base-port", type=int, default=8001)
             p.add_argument("--extra", default="", help='extra args for vllm serve, e.g. "--max-model-len 8192"')
             p.add_argument("--force", action="store_true")
+            p.add_argument("--stagger", action="store_true",
+                           help="start workers one after another (use when they share a GPU)")
     a = ap.parse_args()
     {"launch": cmd_launch, "status": cmd_status, "kill": cmd_kill,
      "restart": cmd_restart, "stop": cmd_stop}[a.cmd](a)

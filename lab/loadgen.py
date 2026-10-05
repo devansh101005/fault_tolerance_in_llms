@@ -15,6 +15,7 @@ WHAT IT DOES
       workers.py, so only our own PIDs). --restart-after S restarts it S seconds later and
       records the reload time.
     - Every request asks for exactly --max-tokens tokens (ignore_eos), so runs are comparable.
+    - A read timeout (no data for 60 s) is NOT treated as a crash: status "timeout", no resend.
 
 OUTPUT (all times are seconds since the run started, t = 0)
     <out>/<run_id>.csv        one row per request
@@ -29,7 +30,10 @@ CSV COLUMNS
     fail_t                 when this request first hit a dead worker (empty if never)
     interrupted            1 if a worker died while serving it (stream had started)
     stall_s                time from fail_t to the next token
-    out_chunks             streamed chunks received (~ tokens; vLLM usually sends one token per chunk)
+    out_tokens             output tokens received, counted from the token ids vLLM sends with each
+                           chunk (return_token_ids); mock server: one per chunk
+    out_chunks             streamed chunks received. Under load vLLM can pack several tokens into one
+                           chunk, so this can be < out_tokens (seen on the lab PC, LOG 2026-10-05)
 
 USAGE
     python lab/loadgen.py --launch test --run-id mock_smoke --rate 4 --duration 20 \
@@ -55,7 +59,8 @@ import workers
 from router import Router
 
 COLUMNS = ["req_id", "prompt_chars", "sched_t", "send_t", "first_token_t", "finish_t",
-           "ttft_s", "e2e_s", "tpot_s", "max_gap_s", "out_chunks", "attempts", "interrupted",
+           "ttft_s", "e2e_s", "tpot_s", "max_gap_s", "out_tokens", "out_chunks", "attempts",
+           "interrupted",
            "fail_t", "resume_t", "stall_s", "first_worker", "last_worker", "status"]
 
 
@@ -92,7 +97,7 @@ def arrival_times(rate, duration, rng):
 async def run_request(i, prompt, sched_t, ctx):
     await asyncio.sleep(max(0.0, sched_t - ctx.clock()))
     send_t = ctx.clock()
-    text, chunks, attempts, interrupted, status = "", 0, 0, 0, "ok"
+    text, tokens, chunks, attempts, interrupted, status = "", 0, 0, 0, 0, "ok"
     first_t = fail_t = resume_t = last_t = None
     max_gap = 0.0
     used = []
@@ -107,9 +112,10 @@ async def run_request(i, prompt, sched_t, ctx):
             continue
         attempts += 1
         used.append(url.rsplit(":", 1)[1])
-        body = {"model": ctx.model, "prompt": prompt + text, "max_tokens": ctx.max_tokens - chunks,
+        body = {"model": ctx.model, "prompt": prompt + text, "max_tokens": ctx.max_tokens - tokens,
                 "stream": True, "temperature": 0.0,
-                "ignore_eos": True}  # vLLM extra parameter [VERIFY on installed version]
+                "ignore_eos": True,         # vLLM extras, both checked on vLLM 0.31.0 (LOG 2026-10-05)
+                "return_token_ids": True}
         opened = False
         try:
             async with ctx.client.stream("POST", url + "/v1/completions", json=body) as r:
@@ -125,7 +131,8 @@ async def run_request(i, prompt, sched_t, ctx):
                         done = True
                         break
                     for c in json.loads(line[6:]).get("choices", []):
-                        if not c.get("text"):
+                        n = len(c.get("token_ids") or []) or (1 if c.get("text") else 0)
+                        if n == 0:
                             continue
                         t = ctx.clock()
                         if first_t is None:
@@ -135,17 +142,23 @@ async def run_request(i, prompt, sched_t, ctx):
                         if fail_t is not None and resume_t is None:
                             resume_t = t
                         last_t = t
-                        text += c["text"]
+                        text += c.get("text") or ""
+                        tokens += n
                         chunks += 1
                 if done:
                     break
                 raise httpx.RemoteProtocolError("stream ended without [DONE]")
+        except httpx.ReadTimeout:
+            # The worker is alive but too slow (overloaded). A crash shows up as a connection
+            # reset/refused, not a timeout. Resending would only add load, so record and stop.
+            status = "timeout"
+            break
         except (httpx.TransportError, json.JSONDecodeError):
             ctx.router.mark_dead(url)
             interrupted = interrupted or int(opened)
             if fail_t is None:
                 fail_t = ctx.clock()
-            if chunks >= ctx.max_tokens:  # all tokens arrived, only the end marker was lost
+            if tokens >= ctx.max_tokens:  # all tokens arrived, only the end marker was lost
                 break
 
     finish_t = ctx.clock()
@@ -155,8 +168,8 @@ async def run_request(i, prompt, sched_t, ctx):
         "first_token_t": r3(first_t), "finish_t": r3(finish_t),
         "ttft_s": r3(first_t - send_t) if first_t is not None else None,
         "e2e_s": r3(finish_t - send_t),
-        "tpot_s": r3((last_t - first_t) / (chunks - 1)) if chunks > 1 else None,
-        "max_gap_s": r3(max_gap), "out_chunks": chunks, "attempts": attempts,
+        "tpot_s": r3((last_t - first_t) / (tokens - 1)) if tokens > 1 else None,
+        "max_gap_s": r3(max_gap), "out_tokens": tokens, "out_chunks": chunks, "attempts": attempts,
         "interrupted": interrupted, "fail_t": r3(fail_t), "resume_t": r3(resume_t),
         "stall_s": r3(resume_t - fail_t) if resume_t is not None else None,
         "first_worker": used[0] if used else None, "last_worker": used[-1] if used else None,

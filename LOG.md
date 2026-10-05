@@ -328,3 +328,183 @@ planning chats, so their times are approximate.
   triton 3.7.1** (read from the install output screenshot). Disk: 1024 GB available in WSL.
 - **Next:** clone repo into `~`, set timezone, first vLLM server with
   Qwen2.5-0.5B-Instruct via `lab/workers.py`.
+
+### 2026-10-05 17:25 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: SETUP
+- **What:** First Claude Code session on the lab PC (VS Code connected to WSL). Start-of-session
+  checklist; read the laptop chat export for background (kept outside the repo).
+- **Command(s):** `hostname`; `nvidia-smi -L`; venv check `python -c "import vllm, torch ..."`
+- **Result:** `CSELAB11-36`, GPU 0 = NVIDIA RTX A4000 (0 MiB used). Venv `~/venvs/csd493`:
+  Python 3.12.15, vLLM 0.31.0, torch 2.13.0+cu130 (CUDA 13.0). Repo at `225e925`, clean.
+  Timezone still UTC: `sudo` needs Devansh's password, so Claude cannot set it; Claude's own
+  commands use `TZ=Asia/Kolkata` until then.
+- **Next:** first vLLM worker.
+
+### 2026-10-05 17:44 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: ISSUE
+- **What:** First vLLM launch (Qwen2.5-0.5B-Instruct, GPU 0, `--gpu-mem 0.5`) failed twice,
+  both times during torch.compile at engine start-up (after the model loaded: 0.93 GiB,
+  downloaded in ~12 s).
+- **Command(s):** `python lab/workers.py launch --launch 2026-10-05_w1test --gpus 0 --model Qwen/Qwen2.5-0.5B-Instruct --gpu-mem 0.5 --timeout 540`
+  (at `225e925`, then again with the PATH fix below). Log: `lab/runs/2026-10-05_w1test_w0.out`.
+- **Result:**
+  1. `InductorError: PermissionError: [Errno 13] Permission denied: 'nvcc'`. Cause: WSL appends
+     the Windows PATH, which contains another user's folder
+     `/mnt/c/Users/ia813/AppData/Local/Programs/Python/Python311` that `dp312` cannot read, so a
+     PATH lookup for a missing program gives PermissionError instead of FileNotFoundError, and
+     torch (`_dynamo/debug_utils.py`) only catches FileNotFoundError. Verified: with `/mnt/c`
+     entries removed from PATH the lookup gives FileNotFoundError. Fixed in `workers.py`.
+  2. `InductorError: RuntimeError: Failed to find C compiler` (Triton). Fresh Ubuntu has no
+     `gcc`. Needs `sudo apt install -y build-essential` (Devansh, needs his password).
+  Also: both times the engine died within ~1 min but `workers.py` waited the full 540 s,
+  because `wait_healthy` did not notice the worker had exited (~13 min lost). Fixed.
+  The first hung launcher (pid 4132, started by Claude) was stopped with `kill`; GPU back to 0 MiB.
+- **Files changed:** `lab/workers.py`
+- **Next:** Devansh installs `build-essential`, then relaunch.
+
+### 2026-10-05 17:46 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: CODE
+- **What:** Two fixes in `lab/workers.py`:
+  (1) `start()`: on Linux, workers get a PATH without `/mnt/...` (Windows) entries.
+  (2) `wait_healthy()` takes an `alive()` check; `launch` and `restart` pass
+  `is_ours(state, w)`, so a worker that crashes at start-up is reported at once instead of
+  after `--timeout`.
+- **Command(s):** mock test: `python lab/workers.py launch --launch t_mock --mock --n 1 --base-port 8101`,
+  `kill`, then `wait_healthy` on the dead worker.
+- **Result:** mock launch ready after 0.5 s; dead worker detected after 0.0 s (before: full timeout).
+  Test files `lab/runs/t_mock*` deleted.
+- **Files changed:** `lab/workers.py`
+- **Next:** relaunch on the GPU once gcc is installed. Day-1 check to add: vLLM may rename its
+  processes (e.g. "VLLM::APIServer"); `is_ours` looks for "vllm" in the cmdline, so check
+  `cat /proc/<pid>/cmdline` of a running worker before relying on `kill`. `[UNVERIFIED]`
+
+### 2026-10-05 17:48 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Devansh + Claude | type: SETUP
+- **What:** Devansh installed gcc and set the timezone. Next launch got past torch.compile but
+  failed in warm-up: `RuntimeError: Could not find nvcc and default cuda_home='/usr/local/cuda'
+  doesn't exist`, raised by FlashInfer's top-k/top-p sampler, which JIT-compiles a CUDA kernel
+  (needs the CUDA toolkit; WSL has only the driver).
+- **Command(s):** `sudo apt install -y build-essential`; `sudo timedatectl set-timezone Asia/Kolkata` (Devansh).
+- **Result:** gcc 15.2.0; clock now IST.
+- **Decision/Change:** `workers.py` sets `VLLM_USE_FLASHINFER_SAMPLER=0` (vLLM's PyTorch sampler)
+  as a default, instead of installing the multi-GB CUDA toolkit. Sampling is a small part of
+  each step; to note as a setup detail in the report.
+- **Files changed:** `lab/workers.py`
+
+### 2026-10-05 17:52 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** First working vLLM worker on the lab GPU, then the day-1 checks from `lab/README.md`.
+  Not an experiment result (single test requests, n = 1); setup verification only.
+- **Command(s):** (repo at `225e925` + uncommitted `workers.py` fixes from this session)
+  `python -u lab/workers.py launch --launch 2026-10-05_w1test --gpus 0 --model Qwen/Qwen2.5-0.5B-Instruct --gpu-mem 0.5 --timeout 600`;
+  curl to `/health`, `/v1/completions` (plain, `ignore_eos` with max_tokens 200, streamed with max_tokens 100);
+  `python lab/workers.py kill --launch 2026-10-05_w1test --worker 0` then `nvidia-smi` polled every 0.25 s.
+  Versions: Python 3.12.15, vLLM 0.31.0, torch 2.13.0+cu130, flashinfer 0.7.0.post1, triton 3.7.1,
+  driver 596.71 (Windows) / CUDA 13.2, GPU RTX A4000 16 GB.
+- **Result:**
+  - Ready after 54.1 s (cold start incl. torch.compile 7.9 s and CUDA graph capture; model
+    weights already in the HF cache). vLLM: KV cache 6.21 GiB = 542,960 tokens; max model len 32,768.
+  - `/health` → 200. Completion OK (20 tokens). `ignore_eos` accepted: 200/200 tokens.
+    Streaming: 100 data chunks for 100 tokens (one token per chunk).
+  - GPU in use while running: 8219 MiB (matches `--gpu-mem 0.5` of 16376 MiB).
+  - Process tree: `vllm serve` (pid 10725, group leader, cmdline contains "vllm") →
+    `VLLM::EngineCore` (10823) + multiprocessing resource tracker (10822), all in pgid 10725.
+    The engine child is renamed, but `is_ours` checks only the leader, so `kill` works.
+  - **Kill check passed:** after `workers.py kill`, GPU memory 8219 → 0 MiB within 0.47 s (first
+    poll that changed; polling resolution ~0.25 s + nvidia-smi call time), no process of the
+    group left, status `running=False`, `/health` refused.
+  - Note: in WSL, `nvidia-smi --query-compute-apps` did list the engine pid (10823), memory `[N/A]`.
+  - Still open: `detect_s` check (needs `loadgen.py` with 2 workers).
+- **Files changed:** `lab/README.md` (day-1 checks marked done + WSL notes), `LOG.md`.
+  Worker logs in `lab/runs/` (git-ignored).
+- **Next:** Tue 6 Oct (PLAN §4): 2 workers on GPU 0 (`--gpus 0,0 --gpu-mem 0.4`), `loadgen.py`
+  smoke run for `detect_s`, then normal latency at 2–3 load levels. End of session: no process
+  of ours on the GPU (0 MiB).
+
+### 2026-10-05 18:03 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: CODE
+- **What:** Start of the 6 Oct plan items (Devansh: work past the slot is fine). Step 0 code:
+  (1) `workers.py --stagger`: start the next worker only once the previous is ready (workers
+  sharing a GPU). (2) `analyze_lab.py`: TPOT mean/p50/p99 and output tokens/s for the
+  'before' (or whole, if no kill) period. Installed `matplotlib` 3.11.2 into the venv
+  (`uv pip install matplotlib`; it was missing). Downloaded ShareGPT to `data/` (git-ignored):
+  `hf_hub_download('anon8231489123/ShareGPT_Vicuna_unfiltered', 'ShareGPT_V3_unfiltered_cleaned_split.json')`,
+  642 MB, sha256 `35f0e213ce091ed9b9af2a1f0755e9d39f9ccec34ab281cd4ca60d70f6479ba4`.
+- **Result:** mock test (2 workers, kill + restart): all fine; mock files deleted.
+- **Decision/Change:** model Qwen2.5-1.5B-Instruct and ShareGPT prompts (Claude's
+  recommendation, accepted by Devansh). See `docs/DECISIONS.md` D-09.
+- **Files changed:** `lab/workers.py`, `lab/analyze_lab.py`
+
+### 2026-10-05 18:20 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: ISSUE
+- **What:** 2 workers on GPU 0 + kill smoke test exposed two harness bugs; both fixed.
+- **Command(s):** `python lab/workers.py launch --launch 2026-10-05_w2 --gpus 0,0 --gpu-mem 0.4 --stagger --model Qwen/Qwen2.5-1.5B-Instruct`;
+  `python lab/loadgen.py --launch 2026-10-05_w2 --run-id 2026-10-05_smoke_kill_w1 --rate 4 --duration 40 --kill-worker 1 --kill-at 15 --restart-after 5 --sharegpt data/ShareGPT_V3_unfiltered_cleaned_split.json`
+  (then again as `..._b` after the fixes).
+- **Result:** workers ready after 94.6 s (incl. model download) and 45.5 s; 13,068 MiB in use;
+  KV cache 87,120 / 99,040 tokens. Smoke run: 164/164 requests ok, 7 interrupted and resent,
+  router saw the dead worker 0.028 s after the kill (day-1 check `detect_s` done; 0.037 s in run b).
+  Bugs: (1) restart reported `reload_s=None` after 0.012 s: right after start,
+  `/proc/<pid>/cmdline` is empty for a few ms (reproduced with `vllm --version`), so the
+  "still alive?" check (`is_ours`) said dead. Fix: new `still_running()` reads the process
+  state (gone or zombie = exited); `is_ours` unchanged for kill/stop. (2) Under load vLLM can
+  pack several tokens into one stream chunk (12/164 requests had 116–127 chunks for 128
+  tokens; a single request alone gives 128), so counting chunks undercounts tokens. Fix:
+  `loadgen.py` sends `return_token_ids: true` and counts tokens from the ids (new column
+  `out_tokens`); TPOT and tokens/s use it. Run b after fixes: 164/164 with exactly 128 tokens,
+  reload of worker 1 after the kill: 36.5 s (single smoke run, not a result).
+- **Files changed:** `lab/workers.py`, `lab/loadgen.py`, `lab/analyze_lab.py`
+  Results: `results/lab/2026-10-05_smoke_kill_w1{,_b}.{csv,meta.json}` (smoke, not results).
+
+### 2026-10-05 18:33 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: DECISION
+- **What:** Capacity probe (30 s runs, ShareGPT, 128 tokens) found that at 32 req/s both
+  workers collapse; fixed with `--max-num-seqs 64`.
+- **Command(s):** `python lab/loadgen.py --launch 2026-10-05_w2 --run-id 2026-10-05_probe_r<R> --rate <R> --duration 30 --sharegpt ...`
+  for R = 1, 2, 4, 8, 16, 32; repeat at 32 with `nvidia-smi ... -l 1` logging memory
+  (`lab/runs/2026-10-05_memwatch_default.csv`); relaunch as `2026-10-05_w2cap` with
+  `--extra "--max-num-seqs 64"`, repeat at 32 (`lab/runs/2026-10-05_memwatch_cap64.csv`), then
+  probe R = 4, 8, 12, 16, 20, 24 (`results/lab/2026-10-05_probe_cap64_r<R>.csv`).
+- **Result:** no cap: up to 16 req/s fine (TTFT p50 0.12 s, TPOT p50 42.8 ms); at 32 req/s each
+  engine took ~130–220 requests at once, GPU memory 13.4 → 16.1 GB (full) within ~15 s and
+  generation fell to 0–20 tok/s per worker, no error logged; first time it ran ~10 min before
+  Claude stopped it (`workers.py stop`), second time 919/919 requests timed out. Also a
+  `loadgen.py` bug: a 60 s read timeout was treated as a crash and resent, adding load; now
+  status `timeout`, no resend. With cap 64 at 32 req/s: memory ≤ 13,288 MiB, 1,000–1,400
+  tok/s per worker, 919/919 ok, mean TTFT 9.8 s (queueing). Probe with cap (TTFT p50 / p99, TPOT p50, out tok/s):
+  4: 0.096/0.397 s, 31.5 ms, 421 · 8: 0.096/0.312, 34.0, 807 · 12: 0.104/0.503, 35.4, 1188 ·
+  16: 0.117/0.265, 40.9, 1620 · 20: 0.132/1.360, 45.1, 1993 · 24: 0.995/4.456, 45.2, 2289.
+  Capacity ≈ 20–24 req/s. Single 30 s runs, for choosing load levels only.
+  Cause of the memory growth not identified `[UNVERIFIED]`: hypothesis = per-step buffers that
+  grow with the number of running requests (e.g. the PyTorch sampler) beyond vLLM's reservation.
+- **Decision/Change:** `--max-num-seqs 64` for all lab runs; load levels 5 / 10 / 16 req/s.
+  `docs/DECISIONS.md` D-09.
+- **Files changed:** `lab/loadgen.py`, `docs/DECISIONS.md`
+
+### 2026-10-05 18:46 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** PLAN item Tue 6 Oct, done on 5 Oct evening: normal latency (no failures) of 2 vLLM
+  workers sharing GPU 0, at 3 load levels × 3 seeds × 60 s of Poisson arrivals.
+- **Command(s):** workers: `python lab/workers.py launch --launch 2026-10-05_w2cap --gpus 0,0 --gpu-mem 0.4 --stagger --model Qwen/Qwen2.5-1.5B-Instruct --extra "--max-num-seqs 64" --timeout 600`
+  runs: `lab/batch_normal_2026-10-05.sh` = for rate in 5 10 16, seed in 1 2 3:
+  `python lab/loadgen.py --launch 2026-10-05_w2cap --run-id 2026-10-05_normal_r<rate>_s<seed> --rate <rate> --duration 60 --seed <seed> --sharegpt data/ShareGPT_V3_unfiltered_cleaned_split.json`
+  analysis: `python lab/analyze_lab.py results/lab/2026-10-05_normal_r<rate>_s{1,2,3}.csv --tag 2026-10-05_normal_r<rate> --fig-dir lab/runs`
+  **Code:** commit `225e925` + uncommitted changes (the `git` field in the meta.json files says
+  225e925, which is not the exact code). Exact diff of `lab/` saved as
+  `results/lab/2026-10-05_code_vs_225e925.diff`. Versions: Python 3.12.15, vLLM 0.31.0,
+  torch 2.13.0+cu130, httpx (in meta.json), driver 596.71 / CUDA 13.2, RTX A4000 16 GB.
+  Fixed settings: 128 output tokens (`ignore_eos`), temperature 0, prompts = ShareGPT first
+  human turn cut to 4000 chars, warm-up 5 s excluded.
+- **Result:** 5,559 / 5,559 requests ok, 0 timeouts; load generator lag ≤ 0.009 s (it kept up).
+  Mean over 3 seeds ± 95 % CI (t-distribution, n = 3):
+
+  | load | TTFT p50 | TTFT p99 | TPOT p50 | output tok/s |
+  |---|---|---|---|---|
+  | 5 req/s | 0.095 ± 0.002 s | 0.285 ± 0.097 s | 32.6 ± 1.0 ms | 594 ± 12 |
+  | 10 req/s | 0.110 ± 0.002 s | 0.324 ± 0.029 s | 38.8 ± 1.1 ms | 1212 ± 109 |
+  | 16 req/s | 0.210 ± 0.134 s | 1.579 ± 0.966 s | 55.8 ± 1.4 ms | 1899 ± 159 |
+
+  Files: `results/lab/2026-10-05_normal_r{5,10,16}_s{1,2,3}.{csv,meta.json}` and
+  `..._normal_r{5,10,16}_summary.csv`.
+  Notes, as found: (1) 16 req/s is closer to saturation than the 30 s probe suggested (probe at
+  16: TTFT p50 0.117 s, TPOT 40.9 ms; here 0.21 s, 55.8 ms; seed 3 worst) → treat 16 as "heavy".
+  (2) `out_tok_per_s` counts until the last request finishes, so it reads ~7 % below the
+  offered rate × 128 even when not saturated (5 req/s: 594 vs 640 offered).
+  (3) Both workers share one GPU: these numbers are for 2 workers competing for it.
+  Also moved the GPU-memory logs of the overload test to
+  `results/lab/2026-10-05_memwatch_{default,cap64}_r32.csv` (evidence for D-09).
+- **Files changed:** `LOG.md`, `PLAN.md` (§0 progress note), `lab/README.md` (quick start for
+  the lab PC, day-1 notes), `.gitignore` (`lab/runs/*.png`), new `lab/batch_normal_2026-10-05.sh`.
+- **Next:** Wed 7 Oct: failure test at 10 req/s (and maybe 5), kill worker 1 at 60 s, restart
+  after 5 s, 180 s runs, 3–5 repeats (`lab/README.md` quick start). GPU at end: 0 MiB, no process of ours.

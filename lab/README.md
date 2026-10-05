@@ -24,20 +24,30 @@ python lab/loadgen.py --launch test --run-id smoke1 --rate 4 --duration 20 \
 python lab/analyze_lab.py lab/runs/mock/smoke1.csv --tag smoke
 python lab/workers.py stop --launch test
 
-# lab (example uses GPUs 0,1 -- use the indices actually allotted)
-python lab/workers.py launch --launch 2026-10-06_w2 --gpus 0,1 --model Qwen/Qwen2.5-7B-Instruct
-python lab/loadgen.py --launch 2026-10-06_w2 --run-id 2026-10-07_kill_w1_r1 --rate 2 --duration 180 \
-    --kill-worker 1 --kill-at 60 --restart-after 5 --sharegpt <path to ShareGPT json>
-python lab/workers.py stop --launch 2026-10-06_w2
+# lab PC (1 GPU): 2 workers share GPU 0 -- settings from docs/DECISIONS.md D-09
+source ~/venvs/csd493/bin/activate
+python lab/workers.py launch --launch 2026-10-07_w2 --gpus 0,0 --gpu-mem 0.4 --stagger \
+    --model Qwen/Qwen2.5-1.5B-Instruct --extra "--max-num-seqs 64"
+python lab/loadgen.py --launch 2026-10-07_w2 --run-id 2026-10-07_kill_w1_r1 --rate 10 --duration 180 \
+    --kill-worker 1 --kill-at 60 --restart-after 5 --sharegpt data/ShareGPT_V3_unfiltered_cleaned_split.json
+python lab/workers.py stop --launch 2026-10-07_w2
+nvidia-smi    # must show 0 MiB at the end
 ```
 
-## Check on day 1 in the lab `[UNVERIFIED until then]`
-- The installed vLLM accepts `ignore_eos` on `/v1/completions`.
-- After `workers.py kill`, `nvidia-smi` shows that GPU's memory freed, i.e. the whole
-  vLLM process tree died. Look at the tree first: `ps -o pid,pgid,cmd --forest -u $USER`.
-- vLLM streams about one token per chunk (`out_chunks` close to `--max-tokens`).
-- Detection delay (`detect_s`) is small on Linux. On the Windows laptop it is ~1 s
-  only because `taskkill` is slow.
+## Check on day 1 in the lab (checked 2026-10-05 on CSELAB11-36, vLLM 0.31.0 — see LOG.md)
+- ✅ The installed vLLM accepts `ignore_eos` on `/v1/completions` (200/200 tokens generated).
+- ✅ After `workers.py kill`, `nvidia-smi` shows that GPU's memory freed (8219 → 0 MiB),
+  i.e. the whole vLLM process tree died. Tree: `vllm serve` (group leader) →
+  `VLLM::EngineCore` + a multiprocessing resource tracker, all in one process group.
+- ⚠️ vLLM streams one token per chunk for a single request (100 chunks for 100 tokens), but
+  **under load it can pack several tokens into one chunk**. So `loadgen.py` counts tokens from
+  the token ids vLLM returns (`return_token_ids`), column `out_tokens`.
+- ✅ Detection delay (`detect_s`) is small on Linux: 0.028 s and 0.037 s (2 smoke runs).
+  On the Windows laptop it is ~1 s only because `taskkill` is slow.
+
+**WSL2 notes (lab PC):** `workers.py` drops the Windows `/mnt/...` folders from the workers'
+PATH and sets `VLLM_USE_FLASHINFER_SAMPLER=0` (no CUDA toolkit installed). `gcc`
+(`build-essential`) must be installed. Why: LOG.md, 2026-10-05 17:44–17:52.
 
 ## Experiment 1 — failure baseline (target: Wed 7 Oct)
 1. Launch 2 workers (Qwen2.5-7B-Instruct), router, load generator at a steady rate.

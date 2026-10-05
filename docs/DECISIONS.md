@@ -76,3 +76,22 @@ Format: **D-NN — Title** · date · status (Active / Superseded by D-xx)
 - **Alternatives:** A separate proxy (`router.py` as a server) — revisit in L2 if
   the backup coordinator must outlive the clients. Re-sending only the original
   prompt — rejected: it would throw away tokens the user already saw.
+
+### D-09 — Lab worker settings on the 1-GPU lab PC: Qwen2.5-1.5B, 2 workers × 0.4 GPU, max 64 running requests
+2026-10-05 · Active
+- **Decision:** For the lab runs of 6–8 Oct (and until changed): model
+  **Qwen/Qwen2.5-1.5B-Instruct**; 2 vLLM workers on GPU 0, `--gpu-mem 0.4` each, started with
+  `--stagger`; vLLM flag **`--max-num-seqs 64`** (at most 64 requests running at once per
+  worker; more wait in vLLM's queue); prompts from ShareGPT (first human turn, cut to 4000
+  characters); 128 output tokens per request (`ignore_eos`); load levels **5, 10, 16 req/s**.
+- **Why:** 1.5B instead of 0.5B: with 0.5B, recomputing a lost KV cache costs almost nothing,
+  which would hide the effect backups are meant to remove; 1.5B still fits twice on 16 GB.
+  `--max-num-seqs 64`: without a cap, at 32 req/s each worker took ~190 requests at once, GPU
+  memory grew past the vLLM reservation to the full 16 GB and generation collapsed to ~0–20
+  tokens/s with no error (on WSL the driver spills to system RAM instead of failing). With the
+  cap, the same load stays at ≤13.3 GB, ~1,000–1,400 tok/s per worker, all requests finish
+  (LOG 2026-10-05 18:31). This matters for the failure test: the surviving worker gets all the
+  load. Load levels: capacity with the cap is ~20–24 req/s (TTFT p50 0.13 s at 20, ~1 s at
+  24); 5/10/16 ≈ 25/50/75 %.
+- **Alternatives:** lower `--gpu-mem` to leave headroom (does not bound the growth); no cap
+  and stay at low load (rejected: the survivor after a kill would hit the collapse).

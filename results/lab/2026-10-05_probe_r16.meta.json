@@ -1,0 +1,49 @@
+{
+  "run_id": "2026-10-05_probe_r16",
+  "started_at": "2026-10-05 18:13:44",
+  "command": "lab/loadgen.py --launch 2026-10-05_w2 --run-id 2026-10-05_probe_r16 --rate 16 --duration 30 --sharegpt data/ShareGPT_V3_unfiltered_cleaned_split.json",
+  "settings": {
+    "launch": "2026-10-05_w2",
+    "run_id": "2026-10-05_probe_r16",
+    "model": null,
+    "rate": 16.0,
+    "duration": 30.0,
+    "max_tokens": 128,
+    "sharegpt": "data/ShareGPT_V3_unfiltered_cleaned_split.json",
+    "max_prompt_chars": 4000,
+    "seed": 42,
+    "kill_worker": null,
+    "kill_at": 60.0,
+    "restart_after": null,
+    "reload_timeout": 900,
+    "give_up": 300,
+    "out": null
+  },
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "mock": false,
+  "workers": [
+    {
+      "worker": 0,
+      "gpu": "0",
+      "port": 8001
+    },
+    {
+      "worker": 1,
+      "gpu": "0",
+      "port": 8002
+    }
+  ],
+  "environment": {
+    "host": "CSELAB11-36",
+    "platform": "Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.12.15",
+    "git": "225e925",
+    "httpx": "0.28.1",
+    "vllm": "0.31.0",
+    "torch": "2.13.0",
+    "gpus": [
+      "0, NVIDIA RTX A4000, 16376 MiB, 596.71"
+    ]
+  },
+  "events": []
+}

@@ -1,0 +1,4 @@
+run_id,n_requests,n_ok,ttft_before_mean,ttft_before_p50,ttft_before_p99,tpot_before_mean,tpot_before_p50,tpot_before_p99,out_tok_per_s,ttft_after_mean,ttft_after_p99,n_hit,n_interrupted,stall_mean,stall_max,detect_s,reload_s,client_lag_max
+2026-10-05_smoke_kill_w1,164,164,0.1173,0.0917,0.2914,0.0286,0.0311,0.0342,430.3247,0.0482,0.1774,7,7,0.1063,0.1563,0.0284,,0.002
+mean,164.0,164.0,0.1173,0.0917,0.2914,0.0286,0.0311,0.0342,430.3247,0.0482,0.1774,7.0,7.0,0.1063,0.1563,0.0284,,0.002
+ci95,,,,,,,,,,,,,,,,,,

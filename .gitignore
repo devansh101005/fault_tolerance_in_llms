@@ -21,6 +21,7 @@ hf_cache/
 # Lab run outputs that are too big; keep summaries in results/
 lab/runs/*.out
 lab/runs/*.pids
+lab/runs/*.png
 
 # OS / editors
 .DS_Store
