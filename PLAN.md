@@ -21,7 +21,10 @@ in `LOG.md` with type `DECISION`.
 - **Progress 5 Oct (evening, lab):** WSL2 + vLLM 0.31.0 working; day-1 checks passed; the
   **Tue 6 Oct item is done** (2 workers on GPU 0, normal latency at 5 / 10 / 16 req/s × 3 seeds,
   `results/lab/2026-10-05_normal_*`). Settings: `docs/DECISIONS.md` D-09 (Qwen2.5-1.5B, not 7B;
-  `--max-num-seqs 64`). Next: Wed 7 Oct failure test as planned.
+  `--max-num-seqs 64`). **Wed 7 + Thu 8 Oct items also done** the same evening: failure baseline
+  at 10 req/s × 5 and 16 req/s × 3 (`results/lab/2026-10-05_kill_w1_*`, LOG 19:37). Finding: on 1
+  shared GPU the survivor gets faster, so the cost of a crash = stall of the interrupted
+  requests (~0.4 s / ~1 s) + ~31 s reload. Next: Fri 9 Oct restore-vs-recompute.
 - 2 GPUs are probably on **one server** → whole-machine crashes can only be
   *emulated* for now. Say this clearly in slides and reports.
 

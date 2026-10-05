@@ -1,0 +1,75 @@
+{
+  "run_id": "2026-10-05_kill_w1_r10_s5",
+  "started_at": "2026-10-05 19:20:36",
+  "command": "lab/loadgen.py --launch 2026-10-05_kill_r10_s5 --run-id 2026-10-05_kill_w1_r10_s5 --rate 10 --duration 180 --seed 5 --kill-worker 1 --kill-at 60 --restart-after 5 --sharegpt data/ShareGPT_V3_unfiltered_cleaned_split.json",
+  "settings": {
+    "launch": "2026-10-05_kill_r10_s5",
+    "run_id": "2026-10-05_kill_w1_r10_s5",
+    "model": null,
+    "rate": 10.0,
+    "duration": 180.0,
+    "max_tokens": 128,
+    "sharegpt": "data/ShareGPT_V3_unfiltered_cleaned_split.json",
+    "max_prompt_chars": 4000,
+    "seed": 5,
+    "kill_worker": 1,
+    "kill_at": 60.0,
+    "restart_after": 5.0,
+    "reload_timeout": 900,
+    "give_up": 300,
+    "out": null
+  },
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "mock": false,
+  "workers": [
+    {
+      "worker": 0,
+      "gpu": "0",
+      "port": 8001
+    },
+    {
+      "worker": 1,
+      "gpu": "0",
+      "port": 8002
+    }
+  ],
+  "environment": {
+    "host": "CSELAB11-36",
+    "platform": "Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.12.15",
+    "git": "d8d29ed",
+    "httpx": "0.28.1",
+    "vllm": "0.31.0",
+    "torch": "2.13.0",
+    "gpus": [
+      "0, NVIDIA RTX A4000, 16376 MiB, 596.71"
+    ]
+  },
+  "events": [
+    {
+      "t": 60.0007,
+      "event": "kill",
+      "detail": "worker 1 pid 38838 (kill call took 0.001 s)"
+    },
+    {
+      "t": 60.0332,
+      "event": "worker_dead",
+      "detail": "http://127.0.0.1:8002"
+    },
+    {
+      "t": 65.003,
+      "event": "restart_begin",
+      "detail": "worker 1"
+    },
+    {
+      "t": 96.5428,
+      "event": "restart_ready",
+      "detail": "worker 1 reload_s=31.53746747970581"
+    },
+    {
+      "t": 96.7026,
+      "event": "worker_back",
+      "detail": "http://127.0.0.1:8002"
+    }
+  ]
+}

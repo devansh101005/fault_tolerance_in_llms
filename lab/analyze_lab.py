@@ -9,6 +9,8 @@ PER RUN (requests sent before --warmup seconds are ignored: connections are stil
     out_tok_per_s output tokens of the 'before' requests / (last of them finished - warmup):
                   close to rate x max_tokens while the GPU keeps up, flattens when it saturates
     after         requests sent in [kill, kill + window)   -> service while a worker is gone
+    recovered     requests sent after the killed worker is back (router event worker_back)
+                  until the end of the run -> service once both workers run again
     hit           requests that met a dead worker (fail_t not empty)
     interrupted   hit while the worker was already streaming to them
     stall         time from hitting the dead worker to the next token
@@ -49,8 +51,9 @@ NORMAL, HIT, INK = "#2a78d6", "#eb6834", "#0b0b0b"  # dataviz reference palette 
 
 METRICS = ["n_requests", "n_ok", "ttft_before_mean", "ttft_before_p50", "ttft_before_p99",
            "tpot_before_mean", "tpot_before_p50", "tpot_before_p99", "out_tok_per_s",
-           "ttft_after_mean", "ttft_after_p99", "n_hit", "n_interrupted", "stall_mean",
-           "stall_max", "detect_s", "reload_s", "client_lag_max"]
+           "ttft_after_mean", "ttft_after_p99", "ttft_recovered_mean", "ttft_recovered_p99",
+           "n_hit", "n_interrupted", "stall_mean", "stall_max", "detect_s", "reload_s",
+           "client_lag_max"]
 
 
 def num(x):
@@ -105,6 +108,8 @@ def summarise(rows, meta, warmup, window):
     tpots = [r["tpot_s"] for r in before_rows if r["tpot_s"] is not None]
     span = max((r["finish_t"] for r in before_rows), default=warmup) - warmup
     after = [r["ttft_s"] for r in ok if kill_t <= r["send_t"] < kill_t + window]
+    back = first_event(meta, "worker_back", after=kill_t) if kill else None
+    recovered = [r["ttft_s"] for r in ok if back and r["send_t"] >= back["t"]]
     hit = [r for r in rows if r["fail_t"] is not None]
     stalls = [r["stall_s"] for r in hit if r["stall_s"] is not None]
     dead = first_event(meta, "worker_dead", after=kill_t) if kill else None
@@ -123,6 +128,7 @@ def summarise(rows, meta, warmup, window):
         "out_tok_per_s": (sum(r["out_tokens"] if r.get("out_tokens") is not None else r["out_chunks"]
                               for r in before_rows) / span) if span > 0 else None,
         "ttft_after_mean": mean(after), "ttft_after_p99": pct(after, 99),
+        "ttft_recovered_mean": mean(recovered), "ttft_recovered_p99": pct(recovered, 99),
         "n_hit": len(hit), "n_interrupted": sum(r["interrupted"] for r in rows),
         "stall_mean": mean(stalls), "stall_max": max(stalls) if stalls else None,
         "detect_s": dead["t"] - kill_t if dead else None, "reload_s": reload_s,

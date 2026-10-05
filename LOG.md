@@ -508,3 +508,72 @@ planning chats, so their times are approximate.
   the lab PC, day-1 notes), `.gitignore` (`lab/runs/*.png`), new `lab/batch_normal_2026-10-05.sh`.
 - **Next:** Wed 7 Oct: failure test at 10 req/s (and maybe 5), kill worker 1 at 60 s, restart
   after 5 s, 180 s runs, 3–5 repeats (`lab/README.md` quick start). GPU at end: 0 MiB, no process of ours.
+
+### 2026-10-05 19:02 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** PLAN 7 Oct (failure test), step 1–2: new `lab/batch_kill.sh` (per seed: fresh
+  workers with D-09 settings → one loadgen run killing worker 1 → stop) and one smoke run.
+  Devansh committed `d8d29ed` before; Python code unchanged since.
+- **Command(s):** `TAG=2026-10-05_smoke lab/batch_kill.sh 10 60 20 99`;
+  `python lab/analyze_lab.py results/lab/2026-10-05_smoke_kill_w1_r10_s99.csv --tag 2026-10-05_smoke_kill_w1_r10 --fig-dir lab/runs`
+- **Result (single smoke run, not a result for slides):** 618/618 ok; 22 requests interrupted
+  and resent, stall mean 0.25 s, max 0.34 s; detect 0.027 s; reload 34.0 s. **Surprise:** TTFT
+  of requests sent in the 30 s after the kill was LOWER than before (mean 0.058 s vs 0.127 s),
+  and token gaps shrank too (timeline `lab/runs/2026-10-05_smoke_kill_w1_r10_timeline.png`).
+  Reason: the two workers share one GPU; after the kill the survivor has the whole GPU and
+  can serve 10 req/s alone faster than two workers sharing it. So at 10 req/s on 1 GPU the
+  crash hurts only the interrupted requests, not everyone (unlike LUMEN §3.1's simulated
+  4-worker cluster). This is the shared-GPU caveat, stronger than expected.
+- **Decision/Change:** (Devansh) failure baseline at **10 req/s × 5 seeds and 16 req/s × 3
+  seeds** (16 replaces the optional 5 req/s level), to show both a mild case and a case where
+  the survivor is overloaded. Fresh workers per run; prefix caching left on (vLLM default).
+- **Files changed:** new `lab/batch_kill.sh`, `LOG.md`
+- **Next:** main batch running: `TAG=2026-10-05 lab/batch_kill.sh 10 180 60 1 2 3 4 5 && TAG=2026-10-05 lab/batch_kill.sh 16 180 60 1 2 3`.
+  Cosmetic, for Sat 10 Oct figures: minor tick labels on the log y-axis overlap (0.08/0.09).
+
+### 2026-10-05 19:37 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** PLAN 7 Oct + 8 Oct (failure baseline, repeated): restart-from-scratch baseline with
+  2 workers sharing GPU 0. Per run: fresh workers (D-09 settings), 180 s Poisson load, SIGKILL
+  worker 1 at 60 s, its requests resent to worker 0 as prompt + text so far, restart worker 1
+  5 s later. 10 req/s × seeds 1–5 and 16 req/s × seeds 1–3.
+- **Command(s):** `TAG=2026-10-05 lab/batch_kill.sh 10 180 60 1 2 3 4 5 && TAG=2026-10-05 lab/batch_kill.sh 16 180 60 1 2 3`
+  (19:02–19:36); `python lab/analyze_lab.py results/lab/2026-10-05_kill_w1_r10_s{1..5}.csv --tag 2026-10-05_kill_w1_r10`
+  and the same for r16 with s{1,2,3}. Runs at commit `d8d29ed` (meta.json `git` is correct);
+  `analyze_lab.py` has one uncommitted addition (the "recovered" window, below). Versions as in
+  the 18:46 entry.
+- **Result:** all 17,598 requests ok (0 timeouts); load-generator lag ≤ 0.021 s. Mean ± 95 % CI
+  (t-distribution; n = 5 at 10 req/s, n = 3 at 16 req/s):
+
+  | | 10 req/s | 16 req/s |
+  |---|---|---|
+  | requests interrupted by the kill | 29.6 ± 10.0 | 53.7 ± 29.9 |
+  | stall of an interrupted request, mean | 0.38 ± 0.15 s | 0.96 ± 0.78 s |
+  | stall, worst request in the run | 0.69 ± 0.44 s | 1.85 ± 0.89 s |
+  | crash detected after (`detect_s`) | 0.029 ± 0.003 s | 0.031 ± 0.006 s |
+  | reload of the killed worker | 31.5 ± 0.4 s | 30.9 ± 0.7 s |
+  | TTFT mean: before kill / 30 s after kill / after worker back | 0.129 / 0.068 / 0.132 s | 0.304 / 0.216 / 0.516 s |
+  | TTFT p99: before / after / recovered | 0.343 / 0.466 / 0.343 s | 1.50 / 1.84 / 2.11 s |
+
+  Files: `results/lab/2026-10-05_kill_w1_r{10,16}_s*.{csv,meta.json}`,
+  `results/lab/2026-10-05_kill_w1_r{10,16}_summary.csv`; figures (run s1 of each):
+  `figures/2026-10-05_kill_w1_r{10,16}_timeline.png`.
+  **What it shows, as found:**
+  (1) The visible cost of a crash is the stall of the interrupted requests (they recompute
+  their KV cache on the survivor): ~0.4 s at 10 req/s, ~1 s at 16 req/s, worst ~0.7 / ~1.9 s.
+  (2) The other requests do NOT slow down while one worker is down: mean TTFT drops (0.129 →
+  0.068 s at 10 req/s), because the survivor gets the whole shared GPU. vLLM stats: one worker
+  alone produced 2,000–2,500 tok/s, two sharing the GPU ~2,100 tok/s in total. Only the tail
+  rises right after the kill (p99 0.34 → 0.47 s at 10 req/s). This is the 1-GPU caveat; on
+  separate GPUs the survivor would not gain capacity, so LUMEN's cluster-wide slowdown (§3.1,
+  simulated) cannot be reproduced on this setup.
+  (3) At 10 req/s the system recovers fully once the worker is back (TTFT 0.132 vs 0.129 s).
+  At 16 req/s TTFT after recovery was higher than before in 2 of 3 runs (s1 0.72 vs 0.22 s,
+  s2 0.50 vs 0.28 s, s3 0.33 vs 0.42 s): **not established** with n = 3 (CIs overlap). In s1 both
+  workers sat at the 64-request cap with 5–17 waiting after recovery; possible cause: the
+  restarted worker's prefix cache is empty `[UNVERIFIED]`.
+  (4) Reload (~31 s) is long compared with the stalls: without the restart, the cluster runs
+  on one worker for half a minute.
+- **Files changed:** `lab/analyze_lab.py` (new metrics `ttft_recovered_mean/p99`: requests sent
+  after the router's `worker_back` event), new `lab/batch_kill.sh`, `LOG.md`.
+- **Next:** for 12 Oct: these numbers + figures on slides 13–14 (Sat 10 Oct), with the shared-GPU
+  caveat. Possible extra runs: more seeds at 16 req/s to settle (3); restore-vs-recompute
+  (PLAN Fri 9 Oct). GPU at end: 0 MiB, no process of ours.
