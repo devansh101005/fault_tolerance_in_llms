@@ -176,3 +176,21 @@ planning chats, so their times are approximate.
   `desktop.ini`.
 - **Files changed:** `.gitignore`
 - **Next:** Keep datasets in `data/` (or outside the repo) and papers in `papers/`.
+
+### 2026-10-05 14:05 | machine: laptop (DESKTOP-JCTT8NK) | by: Claude | type: RESULT
+- **What:** Reproduced the placement simulation on the laptop at commit `f184e3e`
+  (the 2026-10-03 run was in the chat sandbox with `git = nogit`). Plan task Sat 3 Oct.
+- **Command(s):** `python sim/placement_sim.py --check --trials 400`;
+  `python sim/placement_sim.py --trials 400`; `python sim/plot_placement.py`.
+  Python 3.13.14, matplotlib 3.11.2. Sweep took ~65 s.
+- **Result:** CHECK PASSED (same values as the 2026-10-03 check). New file
+  `results/sim/2026-10-05_placement_sweep.csv` (108 rows, `git = f184e3e`):
+  **all 108 rows numerically identical** to `results/sim/2026-10-03_placement_sweep.csv`
+  (fixed seed 42), so the 3 Oct numbers stand and are now reproducible. Key result:
+  one 8-GPU machine crash → least-loaded (LUMEN-style) 11.2% ± 0.4% of interrupted
+  requests lose their backup vs machine-aware 0.0%. Figures `figures/fig1..fig4`
+  regenerated from the new file. The 2026-10-03 file is kept (superseded only in
+  that it has no git hash).
+- **Files changed:** `results/sim/2026-10-05_placement_sweep.csv` (new), `figures/fig1..fig4_*.png`.
+- **Next:** Devansh commits these; all plan items through Sun 4 Oct are then done.
+  Next plan item: Mon 5 Oct lab setup (`docs/LAB_SETUP.md`).
