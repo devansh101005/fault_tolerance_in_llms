@@ -660,3 +660,115 @@ planning chats, so their times are approximate.
 - **Files changed:** `lab/plot_rvr.py` (new), `lab/analyze_lab.py`, `sim/plot_placement.py`,
   `figures/` (3 regenerated, 1 new), `slides/2026-10-06_progress_meeting.{html,pdf}` (new), `LOG.md`
 - **Next:** meeting 6 Oct; note his feedback in `docs/meetings/`.
+
+### 2026-10-12 09:30 | machine: laptop | by: Claude | type: CODE
+- **What:** Built the 30-slide mid-semester review deck (12 Oct) as an editable PowerPoint
+  + PDF, after the 10 Oct meeting where Dr. Somani asked for 2–3 papers explained in
+  depth (architecture, idea, results), a related-work table, where the KV cache is
+  stored, and whether cross-machine placement was done before. Team is now three:
+  Devansh Pandey (2310110461), Anamika Pal (231011007 as given; 9 digits, to be
+  checked), Abhinav Bachchas (2310110383). `docs/PROJECT_CONTEXT.md` still says
+  "working alone" and is now out of date.
+- **Command(s):** `python -m pip install --user python-pptx` (1.0.2, approved by Devansh);
+  `python slides/build_midsem_deck.py`; PDF + slide PNGs exported with PowerPoint (COM).
+- **Result:** `slides/CSD493_MidSem_12Oct.pptx` / `.pdf`. Style chosen by Devansh from 5
+  samples (`slides/_style_samples/`, temporary): sentence headlines (assertion–evidence)
+  + paper "cards". Paper facts verified against the arXiv PDFs (text search) on 12 Oct:
+  DéjàVu (2403.01876: 1.4–106×, 1.89×, 1.91×→1.24× with OPT-66B/4 stages/step 1200,
+  ≤2%, 95×, 1.88×/2×, ring (x−1)%N, (x,j,t), heartbeats), GhostServe (2605.00831, MLSys
+  2026: 2.7×/2.1×/1.2× from the abstract, Fig. 2 75%/73%, <5 s vs ~2 min, "open
+  question" quote in §8), KevlarFlow (2601.22438: KV replicated to other nodes' GPU
+  memory, 10 min → 30 s MTTR), survey (2607.02574: "no surveyed system provides a
+  documented, recoverable KV-state contract across node or store failure"), vLLM
+  (block table, default block 16, 20.4–38.2%), DistServe; vLLM docs "NIXL KV cache
+  lease" (prefill holds KV until decode reads it; default lease 30 s, earlier 480 s
+  timeout). **Dropped as unverified** (from another chat): GhostServe "8 data + 2
+  parity = 25%" and KevlarFlow "one GPU per node". Corrections to that chat:
+  GhostServe's "single-failure" remark is about XOR coding in general, not GhostServe.
+- **Files changed:** `slides/build_midsem_deck.py` (new), `slides/CSD493_MidSem_12Oct.{pptx,pdf}` (new),
+  `slides/_style_samples/` (temporary, do not commit), `LOG.md`
+- **Next:** Devansh edits slide 29 (questions); team rehearses; delete `_style_samples`.
+
+### 2026-10-12 09:50 | machine: laptop | by: Claude | type: CORRECTION
+- **What:** Deck edits requested by Devansh. Corrects the 09:30 entry: Anamika Pal's roll
+  number is **2310110037**. Removed presenter names/slide ranges under the flow on slide 2
+  and "Presenter: …" from every footer; slide 29 keeps only the GPU and focus questions
+  (title and venue will be asked in person).
+- **Command(s):** `python slides/build_midsem_deck.py`; PDF re-exported with PowerPoint.
+- **Files changed:** `slides/build_midsem_deck.py`, `slides/CSD493_MidSem_12Oct.{pptx,pdf}`, `LOG.md`
+
+### 2026-10-12 10:05 | machine: laptop | by: Claude | type: NOTE
+- **What:** Presentation prep for the team (git-ignored, not part of the project record):
+  `prep/MIDSEM_SCRIPT.md` (slide-by-slide script for Devansh / Anamika / Abhinav, split
+  D 1–2, 17–27, 29–30; A 3–6, 13–16; B 7–12, 28) and `prep/MIDSEM_STUDY_QA.md` (concepts,
+  the three papers in depth, our work, 70 cross-questions with answers). Facts only from
+  the verified paper texts, vLLM docs and `results/`. `.gitignore`: added `prep/` and
+  `slides/_style_samples/`.
+- **Files changed:** `.gitignore`, `LOG.md` (prep files are ignored)
+
+### 2026-10-12 10:25 | machine: laptop | by: Claude | type: CODE
+- **What:** Aligned the deck with sir's written guidelines (problem statement, motivation,
+  related work with ≥3 papers, proposed idea with preliminary results). Added slide 3
+  "Problem statement" (statement, three questions, same-machine diagram, scope); section
+  labels from sir's wording above the headlines (MOTIVATION, BACKGROUND, RELATED WORK,
+  PROPOSED IDEA, PRELIMINARY RESULTS, PLAN); motivation slide now says why we chose the
+  project. Deck is 31 slides; numbering is automatic. Updated the git-ignored
+  `prep/MIDSEM_SCRIPT.md` (new slide 3, renumbered, timings) and
+  `prep/MIDSEM_STUDY_QA.md` (new section 0: problem statement and motivation questions).
+- **Command(s):** `python slides/build_midsem_deck.py`; PDF re-exported with PowerPoint.
+- **Files changed:** `slides/build_midsem_deck.py`, `slides/CSD493_MidSem_12Oct.{pptx,pdf}`, `LOG.md`
+
+### 2026-10-12 19:00 | machine: laptop | by: Claude | type: NOTE
+- **What:** Handoff `docs/HANDOFF_2026-10-12.md` step 1: DistServe (proposed new base
+  paper, replacing LUMEN after the 12 Oct review) studied in depth from the arXiv v3 text;
+  new `docs/DISTSERVE_NOTES.md` (architecture, placement algorithms, every setup choice
+  with whether the paper justifies it, exact headline numbers, limitations with sections).
+- **Result:** Verified: venue OSDI 2024 (arXiv comment + USENIX page); code public
+  (github.com/LLMServe/DistServe, Apache-2.0, 841 stars, last push 2025-04-06). Abstract:
+  7.4× more requests or 12.6× tighter SLO, >90% within SLO; 2.0–4.6× vs vLLM, 1.6–7.4×
+  vs DeepSpeed-MII; KV transfer <0.1% of latency. Fault tolerance: §4.3 "Preemption and
+  fault tolerance" quote verified word for word ("We leave both as future work"). §7 says
+  DistServe "struggles or even fails" with a single or few GPUs (relevant to our 1-GPU lab).
+  Our observation: Algorithm 2 (used in most experiments) puts prefill and decode segments
+  of a stage on the same node, so the prefill-side copy would not survive a node crash.
+- **Conflicts noticed in the handoff (repo is correct):** lab WSL2 + vLLM already work
+  (since 5 Oct); team is three people (Abhinav too); D-08/D-09 already exist in
+  DECISIONS.md, so the base-paper decision must be **D-10**.
+- **Files changed:** `docs/DISTSERVE_NOTES.md` (new), `LOG.md`
+- **Next:** handoff step 2 (ATC '26, ASPLOS '26, SOSP '25 abstracts, citation counts).
+
+### 2026-10-12 20:00 | machine: laptop | by: Claude | type: NOTE
+- **What:** Handoff step 2: venue and citation checks for the gap "fault tolerance for
+  P/D-disaggregated serving across machines". Recorded in new `docs/GAP_CHECK.md`.
+- **Command(s):** curl of official pages (OSDI '26 usenix.org; ATC '26, SOSP '25, SOSP '26
+  sigops.org; ASPLOS '26 asplos-conference.org), keyword filter on titles, abstracts for
+  borderline OSDI '26 papers; Semantic Scholar batch API for citations.
+- **Result:** No peer-reviewed work found that solves it. OSDI '26 checked to abstract level
+  for 3 borderline papers (EcoServe, pipeline-parallel serving, OpenTela = control-plane FT
+  only); ATC '26 (hosted on sigops.org; usenix.org/atc26 is 404), SOSP '25, ASPLOS '26 at
+  title level. SOSP '26 page lists SOSP '24 papers → treated as a placeholder, not counted.
+  Citations: DistServe 1,075; DéjàVu 85; LUMEN 1, GhostServe 2, FailSafe 3, KevlarFlow 5.
+  New lead: PhoenixOS (SOSP '25, GPU checkpoint/restore) to read.
+- **Files changed:** `docs/GAP_CHECK.md` (new), `LOG.md`
+- **Next:** handoff step 3, draft the email to Dr. Somani proposing DistServe as base paper.
+
+### 2026-10-12 21:00 | machine: laptop | by: Claude | type: NOTE
+- **What:** Read and judged (handoff rule §4) the adjacent-area papers: MoE EP serving
+  fault tolerance (EEP 2605.10670, TARRAGON 2601.01310, ReviveMoE 2602.21140) and verifiable
+  decentralized inference (VeriLLM 2509.24257, DeepProve ePrint 2026/1112). Added to
+  `docs/GAP_CHECK.md`.
+- **Result:** All three MoE papers are arXiv preprints (strong groups; ReviveMoE in Huawei
+  production), none keeps a prefill-side KV copy for decode failures → our gap holds, but
+  the area is very active; EEP (P/D deployment, Tsinghua/ByteDance/Alibaba) is the closest
+  competitor. TARRAGON §2.2: decode failures dominate recovery cost (motivation). DeepProve
+  = CCS 2026 (crypto, not DS); VeriLLM = preprint, one model. Neither suits a new base.
+- **Files changed:** `docs/GAP_CHECK.md`, `LOG.md`
+
+### 2026-10-12 21:30 | machine: laptop | by: Claude | type: SETUP
+- **What:** Reviewed `.gitignore` (nothing in the repo was wrongly tracked; no files >2 MB).
+  Added rules for files that will appear: all of `lab/runs/*` (except `.gitkeep`), WSL
+  `*Zone.Identifier` side files, Claude chat exports at repo root (`/*.txt`, with an exception
+  for `requirements*.txt`) and `CLAUDE.local.md`, credentials (`*.key`, `.git-credentials`,
+  `.netrc`, `.huggingface/`), Python tool caches, temp/lock files. Verified with
+  `git ls-files -ci --exclude-standard` (empty) and `git check-ignore` tests.
+- **Files changed:** `.gitignore`, `LOG.md`

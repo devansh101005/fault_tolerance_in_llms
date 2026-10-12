@@ -51,3 +51,40 @@ desktop.ini
 
 # Personal study list (not part of the project record)
 docs/LEARNING_TOPICS.md
+
+# Personal presentation prep (script, study notes, Q&A) -- not part of the project record
+prep/
+slides/_style_samples/
+
+# --- added 12 Oct 2026 ---
+# All lab run outputs (server logs, pid files, diagnostic plots, temp dirs); keep only the folder
+lab/runs/*
+!lab/runs/.gitkeep
+
+# Windows -> WSL copies create "<file>:Zone.Identifier" side files
+*Zone.Identifier
+
+# Claude Code chat exports (/export) and personal Claude memory -- contain personal emails
+/*.txt
+!requirements*.txt
+chat_*.txt
+CLAUDE.local.md
+
+# More secrets / credentials (GitHub tokens, Hugging Face token, keys)
+*.key
+.git-credentials
+.netrc
+.huggingface/
+
+# Python tool caches
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Temp / lock files (Office, LibreOffice, editors)
+*.tmp
+*.bak
+.~lock.*#
+scratch/
+tmp/
