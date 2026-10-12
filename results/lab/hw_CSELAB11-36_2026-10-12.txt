@@ -1,0 +1,391 @@
+# hw_probe 2026-10-12T20:12:21 on CSELAB11-36
+
+## KEY FACTS
+{
+  "collected_at": "2026-10-12T20:12:21",
+  "identity": {
+    "hostname_linux": "CSELAB11-36",
+    "kernel": "6.18.40.1-microsoft-standard-WSL2",
+    "os": "Ubuntu 26.04.1 LTS",
+    "wsl_ipv4": "172.29.217.0/20",
+    "hostname_windows": "CSELAB11-36",
+    "windows": "Microsoft Windows 11 Enterprise 10.0.26200",
+    "pc_model": "Dell Inc. Precision 3660",
+    "windows_ipv4": [
+      "10.58.0.53"
+    ],
+    "wsl_version": "WSL version: 3.0.1.0\n\nKernel version: 6.18.40.1-1\n\nWSLg version: 1.0.79\n\nMSRDC version: 1.2.7214\n\nDirect3D version: 1.611.1-81528511\n\nDXCore version: 10.0.26100.1-240331-1435.ge-release\n\nWindows version: 10.0.26200.9457",
+    "wslconfig": "none (WSL default: NAT networking)"
+  },
+  "gpus": {
+    "count": 1,
+    "gpus": [
+      {
+        "index": "0",
+        "name": "NVIDIA RTX A4000",
+        "uuid": "GPU-b19dfc9b-5bac-c506-752d-eaf04fce5fb7",
+        "pci.bus_id": "00000000:01:00.0",
+        "memory.total": "16376",
+        "memory.used": "0",
+        "driver_version": "596.71",
+        "pcie.link.gen.current": "4",
+        "pcie.link.gen.max": "4",
+        "pcie.link.width.current": "16",
+        "pcie.link.width.max": "16"
+      }
+    ],
+    "processes": [],
+    "cuda_version": "13.2",
+    "nvlink": "none",
+    "windows_video_adapters": [
+      "Intel(R) UHD Graphics 770",
+      "NVIDIA RTX A4000"
+    ]
+  },
+  "cpu_memory": {
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+    "logical_cpus": "24",
+    "windows_cores": "16",
+    "ram_wsl_gb": 15.5,
+    "ram_windows_gb": "31.7",
+    "disk_home_free_gb": 1002.6,
+    "disk_c_free_gb": 129.8
+  },
+  "network": {
+    "adapters": [
+      {
+        "Name": "Ethernet 3",
+        "InterfaceDescription": "Intel(R) Ethernet Connection (17) I219-LM",
+        "Status": "Up",
+        "LinkSpeed": "1 Gbps"
+      },
+      {
+        "Name": "vEthernet (WSL (Hyper-V firewall))",
+        "InterfaceDescription": "Hyper-V Virtual Ethernet Adapter",
+        "Status": "Up",
+        "LinkSpeed": "10 Gbps"
+      }
+    ],
+    "physical_up": [
+      "Ethernet 3: 1 Gbps"
+    ],
+    "rdma": "Name                               Enabled Operational\n----                               ------- -----------\nvEthernet (WSL (Hyper-V firewall))   False",
+    "dev_infiniband": false,
+    "ibv_devices": false
+  },
+  "gpu_bench": {
+    "bytes": 1073741824,
+    "unit": "GB/s (1e9 bytes/s); each run = median of 5 copies",
+    "repeats": 5,
+    "runs": [
+      {
+        "torch": "2.13.0+cu130",
+        "pageable_h2d": 13.1,
+        "pageable_d2h": 12.57,
+        "pin_1gib_s": 0.49,
+        "pinned_h2d": 21.9,
+        "pinned_d2h": 21.81
+      },
+      {
+        "torch": "2.13.0+cu130",
+        "pageable_h2d": 13.08,
+        "pageable_d2h": 12.27,
+        "pin_1gib_s": 0.4,
+        "pinned_h2d": 23.12,
+        "pinned_d2h": 23.8
+      },
+      {
+        "torch": "2.13.0+cu130",
+        "pageable_h2d": 12.89,
+        "pageable_d2h": 12.32,
+        "pin_1gib_s": 0.5,
+        "pinned_h2d": 21.51,
+        "pinned_d2h": 20.99
+      },
+      {
+        "torch": "2.13.0+cu130",
+        "pageable_h2d": 12.68,
+        "pageable_d2h": 11.22,
+        "pin_1gib_s": 0.44,
+        "pinned_h2d": 22.19,
+        "pinned_d2h": 21.73
+      },
+      {
+        "torch": "2.13.0+cu130",
+        "pageable_h2d": 12.69,
+        "pageable_d2h": 12.49,
+        "pin_1gib_s": 0.37,
+        "pinned_h2d": 22.78,
+        "pinned_d2h": 22.86
+      }
+    ],
+    "pageable_h2d": {
+      "mean": 12.89,
+      "ci95": 0.25,
+      "min": 12.68,
+      "max": 13.1
+    },
+    "pageable_d2h": {
+      "mean": 12.17,
+      "ci95": 0.68,
+      "min": 11.22,
+      "max": 12.57
+    },
+    "pinned_h2d": {
+      "mean": 22.3,
+      "ci95": 0.81,
+      "min": 21.51,
+      "max": 23.12
+    },
+    "pinned_d2h": {
+      "mean": 22.24,
+      "ci95": 1.36,
+      "min": 20.99,
+      "max": 23.8
+    }
+  },
+  "software": {
+    "python": "3.12.15",
+    "vllm": "0.31.0",
+    "torch": "2.13.0",
+    "nvidia-nccl-cu13": "2.29.7",
+    "nvidia-nccl-cu12": null,
+    "transformers": "5.17.0",
+    "importable": {
+      "nixl": false,
+      "ucp": false,
+      "ucxx": false,
+      "lmcache": false,
+      "mooncake": false,
+      "ray": false
+    },
+    "kv_connectors": [
+      "DecodeBenchConnector",
+      "ExampleConnector",
+      "ExampleHiddenStatesConnector",
+      "FlexKVConnectorV1",
+      "HF3FSKVConnector",
+      "HiSparseConnector",
+      "LMCacheConnectorV1",
+      "LMCacheMPConnector",
+      "MoRIIOConnector",
+      "MooncakeConnector",
+      "MooncakeStoreConnector",
+      "MultiConnector",
+      "NixlConnector",
+      "NixlPullConnector",
+      "NixlPushConnector",
+      "OffloadingConnector",
+      "SimpleCPUOffloadConnector"
+    ],
+    "kv_transfer_config_fields": [
+      "kv_connector",
+      "engine_id",
+      "kv_buffer_device",
+      "kv_buffer_size",
+      "kv_role",
+      "kv_rank",
+      "kv_parallel_size",
+      "kv_ip",
+      "kv_port",
+      "kv_connector_extra_config",
+      "kv_connector_module_path",
+      "enable_permute_local_kv",
+      "kv_load_failure_policy"
+    ],
+    "kv_load_failure_policy": "Literal[\"recompute\", \"fail\"] = \"fail\""
+  },
+  "seconds": 28.3
+}
+
+## RAW COMMAND OUTPUTS
+
+### [identity] $ uname -r
+6.18.40.1-microsoft-standard-WSL2
+
+### [identity] $ grep PRETTY_NAME /etc/os-release | cut -d= -f2 | tr -d '"'
+Ubuntu 26.04.1 LTS
+
+### [identity] $ ip -4 -o addr show eth0 | awk '{print $4}'
+172.29.217.0/20
+
+### [identity] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '$env:COMPUTERNAME'
+CSELAB11-36
+
+### [identity] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption + " " + (Get-CimInstance Win32_OperatingSystem).Version'
+Microsoft Windows 11 Enterprise 10.0.26200
+
+### [identity] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '(Get-CimInstance Win32_ComputerSystem).Manufacturer + " " + (Get-CimInstance Win32_ComputerSystem).Model'
+Dell Inc. Precision 3660
+
+### [identity] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command 'Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.InterfaceAlias -notlike "*WSL*" -and $_.IPAddress -notlike "127.*"} | Select InterfaceAlias,IPAddress | ConvertTo-Json -Depth 3'
+{
+    "InterfaceAlias":  "Ethernet 3",
+    "IPAddress":  "10.58.0.53"
+}
+
+### [identity] $ /mnt/c/Windows/System32/wsl.exe --version
+WSL version: 3.0.1.0
+
+Kernel version: 6.18.40.1-1
+
+WSLg version: 1.0.79
+
+MSRDC version: 1.2.7214
+
+Direct3D version: 1.611.1-81528511
+
+DXCore version: 10.0.26100.1-240331-1435.ge-release
+
+Windows version: 10.0.26200.9457
+
+### [identity] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '$env:USERNAME'
+dp312
+
+### [gpus] $ nvidia-smi --query-gpu=index,name,uuid,pci.bus_id,memory.total,memory.used,driver_version,pcie.link.gen.current,pcie.link.gen.max,pcie.link.width.current,pcie.link.width.max --format=csv,noheader,nounits
+0, NVIDIA RTX A4000, GPU-b19dfc9b-5bac-c506-752d-eaf04fce5fb7, 00000000:01:00.0, 16376, 0, 596.71, 4, 4, 16, 16
+
+### [gpus] $ nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory --format=csv,noheader
+
+
+### [gpus] $ nvidia-smi
+Mon Oct 12 20:12:25 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.83.02              Driver Version: 596.71         CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX A4000               On  |   00000000:01:00.0 Off |                  Off |
+| 39%   48C    P0             38W /  140W |       0MiB /  16376MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+
+### [gpus] $ nvidia-smi topo -m
+[4mGPU0	CPU Affinity	NUMA Affinity	GPU NUMA ID[0m
+GPU0	 X 				N/A
+
+Legend:
+
+  X    = Self
+  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)
+  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node
+  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)
+  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)
+  PIX  = Connection traversing at most a single PCIe bridge
+  NV#  = Connection traversing a bonded set of # NVLinks
+
+### [gpus] $ nvidia-smi nvlink --status
+GPU 0: NVIDIA RTX A4000 (UUID: GPU-b19dfc9b-5bac-c506-752d-eaf04fce5fb7)
+Device does not have or support Nvlink
+
+### [gpus] $ nvidia-smi | head -4
+Mon Oct 12 20:12:26 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 595.83.02              Driver Version: 596.71         CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+
+### [gpus] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command 'Get-CimInstance Win32_VideoController | Select Name | ConvertTo-Json -Depth 3'
+[
+    {
+        "Name":  "Intel(R) UHD Graphics 770"
+    },
+    {
+        "Name":  "NVIDIA RTX A4000"
+    }
+]
+
+### [cpu_memory] $ lscpu
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           46 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  24
+On-line CPU(s) list:                     0-23
+Vendor ID:                               GenuineIntel
+Model name:                              12th Gen Intel(R) Core(TM) i9-12900K
+CPU family:                              6
+Model:                                   151
+Thread(s) per core:                      2
+Core(s) per socket:                      12
+Socket(s):                               1
+Stepping:                                2
+BogoMIPS:                                6374.39
+Flags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss ht syscall nx pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves avx_vnni vnmi umip waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize ibt flush_l1d arch_capabilities
+Virtualization:                          VT-x
+Hypervisor vendor:                       Microsoft
+Virtualization type:                     full
+L1d cache:                               576 KiB (12 instances)
+L1i cache:                               384 KiB (12 instances)
+L2 cache:                                15 MiB (12 instances)
+L3 cache:                                30 MiB (1 instance)
+NUMA node(s):                            1
+NUMA node0 CPU(s):                       0-23
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Mitigation; Clear Register File
+Vulnerability Retbleed:                  Mitigation; Enhanced IBRS
+Vulnerability Spec rstack overflow:      Not affected
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; Enhanced / Automatic IBRS; IBPB conditional; PBRSB-eIBRS SW sequence; BHI BHI_DIS_S
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Not affected
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Not affected
+
+### [cpu_memory] $ free -h
+total        used        free      shared  buff/cache   available
+Mem:            15Gi       1.3Gi        12Gi       4.3Mi       1.4Gi        14Gi
+Swap:          4.0Gi          0B       4.0Gi
+
+### [cpu_memory] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB,1)'
+31.7
+
+### [cpu_memory] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '(Get-CimInstance Win32_Processor).NumberOfCores'
+16
+
+### [network] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command 'Get-NetAdapter | Select Name,InterfaceDescription,Status,LinkSpeed,MacAddress | ConvertTo-Json -Depth 3'
+[
+    {
+        "Name":  "Ethernet 3",
+        "InterfaceDescription":  "Intel(R) Ethernet Connection (17) I219-LM",
+        "Status":  "Up",
+        "LinkSpeed":  "1 Gbps",
+        "MacAddress":  "74-86-E2-2C-06-EA"
+    },
+    {
+        "Name":  "vEthernet (WSL (Hyper-V firewall))",
+        "InterfaceDescription":  "Hyper-V Virtual Ethernet Adapter",
+        "Status":  "Up",
+        "LinkSpeed":  "10 Gbps",
+        "MacAddress":  "00-15-5D-9D-F9-64"
+    }
+]
+
+### [network] $ /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command 'try { Get-NetAdapterRdma -ErrorAction Stop | Select Name,Enabled,Operational | Format-Table -AutoSize | Out-String } catch { $_.Exception.Message }'
+Name                               Enabled Operational
+----                               ------- -----------
+vEthernet (WSL (Hyper-V firewall))   False
+
+### [network] $ ip -4 addr show eth0
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
+    altname enx00155d5ec2bb
+    inet 172.29.217.0/20 brd 172.29.223.255 scope global eth0
+       valid_lft forever preferred_lft forever

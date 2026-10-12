@@ -772,3 +772,49 @@ planning chats, so their times are approximate.
   `.netrc`, `.huggingface/`), Python tool caches, temp/lock files. Verified with
   `git ls-files -ci --exclude-standard` (empty) and `git check-ignore` tests.
 - **Files changed:** `.gitignore`, `LOG.md`
+
+### 2026-10-12 20:15 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: SETUP
+- **What:** Read-only discovery of the hardware allotted to Devansh, for P/D-disaggregated fault
+  tolerance (base paper DistServe, OSDI '24), plus tiny GPU micro-benchmarks. Read CLAUDE.md,
+  PLAN.md, last LOG entries, `docs/HANDOFF_2026-10-12.md`, `docs/DISTSERVE_NOTES.md` first (after
+  Devansh's `git pull` to `3b78e0f`). New reusable tools for when more PCs are allotted.
+  Nothing installed, no sudo, no network scans, firewall untouched; GPU empty (0 MiB, no processes)
+  before every test.
+- **Command(s):** `hostname`, `uname -a`, `/etc/os-release`, `ip -4 addr`, `wsl.exe --version`,
+  `wslinfo --networking-mode`; `nvidia-smi` (+ `--query-gpu=...pcie.link.*`, `--query-compute-apps`,
+  `topo -m`, `nvlink --status`); `lscpu`, `free -h`, `df -h ~ /mnt/c`; PowerShell (`powershell.exe`):
+  `Get-CimInstance Win32_{ComputerSystem,OperatingSystem,Processor,VideoController}`, `Get-NetIPAddress`,
+  `Get-NetAdapter`, `Get-NetAdapterRdma`, `Get-NetAdapterAdvancedProperty`, `py -0p`;
+  vLLM source read (`kv_connector/factory.py`, `config/kv_transfer.py`, `nixl/base_scheduler.py`);
+  final record: `bash lab/hw_probe.sh` (5 copy-benchmark runs, each in a fresh process).
+- **Result:** (all in `docs/LAB_HARDWARE.md`; raw: `results/lab/hw_CSELAB11-36_2026-10-12.{json,txt}`)
+  - Dell **Precision 3660** (corrects "3680" in the 2026-10-05 15:10 entry, which came from a photo),
+    Windows 11 Enterprise 10.0.26200, Ubuntu 26.04.1 in WSL 3.0.1.0 (kernel 6.18.40.1), WSL networking
+    **NAT** (WSL IP 172.29.217.0/20; Windows 10.58.0.53/22).
+  - **1 × RTX A4000 16,376 MiB, PCIe Gen4 ×16, no NVLink, no other users' processes**; only other
+    graphics = Intel UHD 770. All visible GPUs are in this one PC.
+  - i9-12900K 16 cores / 24 threads; RAM 31.7 GB (WSL sees 15.5 GB + 4 GB swap); disk ~1 TB free in
+    WSL, C: 133–137 GB free (86 % used).
+  - **Network: Intel I219-LM, 1 Gbps**, MTU 1514; no RDMA; no `/dev/infiniband` (the 10 Gbps adapter
+    is the virtual WSL switch).
+  - Copies, 1 GiB, mean ± 95 % CI over 5 fresh processes: pageable H2D 12.9 ± 0.3, D2H 12.2 ± 0.7;
+    **pinned H2D 22.3 ± 0.8, D2H 22.2 ± 1.4 GB/s**. Pinned memory works in torch on WSL (vLLM still
+    disables it on WSL). Exploratory runs before the probe (scratchpad script, not saved) varied more
+    between processes: pageable 8.7–12.4, pinned 15.4–26.1 GB/s → reported only as a caveat.
+  - vLLM 0.31.0: connectors Nixl(+Pull/Push), Mooncake(+Store), LMCache(+MP), Offloading,
+    SimpleCPUOffload, FlexKV, HF3FS, MoRIIO, HiSparse, Multi, Example, DecodeBench. **NIXL, UCX, LMCache,
+    Mooncake, Ray not installed.** NCCL 2.29.7. `kv_load_failure_policy` fail (default) | recompute;
+    NIXL `kv_lease_duration` default 30 s.
+  - Implication (calculation from the numbers above): 16K-token Qwen2.5-1.5B KV = 469.8 MB → ~21 ms
+    CPU→GPU pinned in this PC vs **~3.76 s over 1 Gbps** (line rate) vs 2.18 s recompute (5 Oct) →
+    on this lab network a cross-PC KV copy is slower than recompute (break-even ≈ 1.3–1.7 Gbps for
+    0.5B–3B). Cross-PC tests also need WSL port forwarding or mirrored networking.
+  - Windows has Python 3.13 / 3.11 via `py` (Microsoft Store builds) → `net_bench.py` can run there.
+- **Files changed:** new `docs/LAB_HARDWARE.md`, `lab/hw_probe.sh`, `lab/hw_probe.py`, `lab/net_bench.py`,
+  `results/lab/hw_CSELAB11-36_2026-10-12.{json,txt}`; `docs/OPEN_QUESTIONS.md`; `LOG.md`.
+  Two earlier probe outputs written by Claude during this task (first had a field-parsing bug, second
+  had a single benchmark run) were deleted and replaced by the final run. `net_bench.py` tested only on
+  loopback (127.0.0.1; RTT 0.026 ms; loopback speeds are not a network result, not saved).
+- **Next:** Devansh asks Kalu sir the questions in `docs/LAB_HARDWARE.md` §8.4; decide whether to
+  install NIXL for a same-PC prefill/decode test; when a 2nd PC is allotted: `hw_probe.sh` on it and
+  `net_bench.py` between the PCs.
