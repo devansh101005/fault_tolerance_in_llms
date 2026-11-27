@@ -1,0 +1,178 @@
+{
+  "run_id": "2026-11-27_e1_s2",
+  "started_at": "2026-11-27 15:38:41",
+  "command": "/home/dp312/fault_tolerance_in_llms/ftserve/bench_recovery.py run --launch 2026-11-27_e1_s2 --run-id 2026-11-27_e1_s2 --seed 2",
+  "settings": {
+    "cmd": "run",
+    "launch": "2026-11-27_e1_s2",
+    "run_id": "2026-11-27_e1_s2",
+    "seed": 2,
+    "decode": 0,
+    "lengths": [
+      512,
+      1024,
+      2048,
+      4096,
+      8192,
+      16384
+    ],
+    "gs": [
+      32,
+      512
+    ],
+    "prompts": 5,
+    "warmup": 2,
+    "gbps": [
+      0.0,
+      25.0,
+      10.0,
+      1.0
+    ],
+    "layerwise": "both",
+    "split_gbps": [
+      1.0,
+      10.0
+    ],
+    "split_fracs": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "int8": true,
+    "out": "results/lab"
+  },
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "launch": {
+    "launch": "2026-11-27_e1_s2",
+    "mock": false,
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "gpu_mem": 0.42,
+    "extra": [],
+    "mock_script": null,
+    "workers": [
+      {
+        "worker": 0,
+        "role": "prefill",
+        "gpu": "0",
+        "port": 8100,
+        "log": "lab/runs/2026-11-27_e1_s2_prefill0.out",
+        "gpu_mem": 0.42,
+        "extra": [
+          "--max-model-len",
+          "17408",
+          "--max-num-batched-tokens",
+          "17408",
+          "--block-size",
+          "16",
+          "--max-num-seqs",
+          "32",
+          "--kv-transfer-config",
+          "{\"kv_connector\": \"BackupConnector\", \"kv_connector_module_path\": \"ftserve.backup_connector\", \"kv_role\": \"kv_producer\", \"kv_connector_extra_config\": {\"store_path\": \"/dev/shm/csd493_kv\", \"backup_quant\": \"int8\"}}"
+        ],
+        "mock_extra": [
+          "--role",
+          "prefill",
+          "--store",
+          "/dev/shm/csd493_kv",
+          "--quant",
+          "int8"
+        ],
+        "cmd": [
+          "vllm",
+          "serve",
+          "Qwen/Qwen2.5-1.5B-Instruct",
+          "--port",
+          "8100",
+          "--gpu-memory-utilization",
+          "0.42",
+          "--max-model-len",
+          "17408",
+          "--max-num-batched-tokens",
+          "17408",
+          "--block-size",
+          "16",
+          "--max-num-seqs",
+          "32",
+          "--kv-transfer-config",
+          "{\"kv_connector\": \"BackupConnector\", \"kv_connector_module_path\": \"ftserve.backup_connector\", \"kv_role\": \"kv_producer\", \"kv_connector_extra_config\": {\"store_path\": \"/dev/shm/csd493_kv\", \"backup_quant\": \"int8\"}}"
+        ],
+        "pid": 17917,
+        "started": 1795774064.2051044,
+        "ready_s": 30.541144609451294
+      },
+      {
+        "worker": 1,
+        "role": "decode",
+        "gpu": "0",
+        "port": 8101,
+        "log": "lab/runs/2026-11-27_e1_s2_decode1.out",
+        "gpu_mem": 0.42,
+        "extra": [
+          "--max-model-len",
+          "17408",
+          "--max-num-batched-tokens",
+          "17408",
+          "--block-size",
+          "16",
+          "--max-num-seqs",
+          "32",
+          "--kv-transfer-config",
+          "{\"kv_connector\": \"BackupConnector\", \"kv_connector_module_path\": \"ftserve.backup_connector\", \"kv_role\": \"kv_consumer\", \"kv_connector_extra_config\": {\"store_path\": \"/dev/shm/csd493_kv\", \"backup_quant\": \"int8\"}}",
+          "--no-enable-prefix-caching"
+        ],
+        "mock_extra": [
+          "--role",
+          "decode",
+          "--store",
+          "/dev/shm/csd493_kv",
+          "--quant",
+          "int8"
+        ],
+        "cmd": [
+          "vllm",
+          "serve",
+          "Qwen/Qwen2.5-1.5B-Instruct",
+          "--port",
+          "8101",
+          "--gpu-memory-utilization",
+          "0.42",
+          "--max-model-len",
+          "17408",
+          "--max-num-batched-tokens",
+          "17408",
+          "--block-size",
+          "16",
+          "--max-num-seqs",
+          "32",
+          "--kv-transfer-config",
+          "{\"kv_connector\": \"BackupConnector\", \"kv_connector_module_path\": \"ftserve.backup_connector\", \"kv_role\": \"kv_consumer\", \"kv_connector_extra_config\": {\"store_path\": \"/dev/shm/csd493_kv\", \"backup_quant\": \"int8\"}}",
+          "--no-enable-prefix-caching"
+        ],
+        "pid": 18230,
+        "started": 1795774094.7469707,
+        "ready_s": 26.538273811340332
+      }
+    ],
+    "pd": {
+      "roles": [
+        "prefill",
+        "decode"
+      ],
+      "store": "/dev/shm/csd493_kv",
+      "block_size": 16,
+      "quant": "int8"
+    }
+  },
+  "environment": {
+    "host": "CSELAB11-36",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.12.15",
+    "git": "f911514",
+    "httpx": "0.28.1",
+    "vllm": "0.31.0",
+    "torch": "2.13.0",
+    "gpus": [
+      "0, NVIDIA RTX A4000, 16376 MiB, 596.71"
+    ]
+  }
+}

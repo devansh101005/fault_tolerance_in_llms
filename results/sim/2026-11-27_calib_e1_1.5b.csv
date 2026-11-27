@@ -1,0 +1,7 @@
+length,recompute_ms,gpu_hit_ms,runs,source
+544,39.69,24.0,3,E1 recompute n=512 g=32
+1056,77.43,24.0,3,E1 recompute n=1024 g=32
+2080,141.03,24.0,3,E1 recompute n=2048 g=32
+4128,279.49,24.0,3,E1 recompute n=4096 g=32
+8224,610.32,24.0,3,E1 recompute n=8192 g=32
+16416,1487.47,24.0,3,E1 recompute n=16384 g=32

@@ -1137,3 +1137,96 @@ planning chats, so their times are approximate.
   measured without load in E1. PLAN.md not edited by Claude (laptop task).
 - **Files changed:** `ftserve/analyze.py`, `ftserve/run_lab.sh`, new `ftserve/chain_after_e1.sh`, `LOG.md`.
 - **Next:** E1 finishes (~3–4 h after 15:24 [estimate]) → chain runs E3, E4, E2 (~1.5 h [estimate]).
+
+### 2026-11-27 15:52 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** Teammates' non-GPU tasks done on the lab PC while E1 runs (Anamika is ill, Abhinav off
+  campus; Devansh asked Claude to do them): (1) **S1 simulator runs, PRELIMINARY** (calibrated on the
+  5 Oct restore-vs-recompute data; to be re-run calibrated on E1); (2) **fundamentals Q&A sheet**.
+  Also corrects Claude's chat estimate for E1 ("3–4 h"): seeds 1–2 took ~14 min each.
+- **Command(s):** `python sim/recovery_sim.py check` (all checks passed);
+  `python sim/recovery_sim.py model --model <m> [--tpot-ms 32.6] --out results/sim/2026-11-27_prelim_recovery_model_<m>.csv`
+  for m = 0.5b, 1.5b (`--tpot-ms 32.6`), 3b;
+  `python sim/recovery_sim.py cluster --model 1.5b --tpot-ms 32.6 --backup-loss {0,1} --out results/sim/2026-11-27_prelim_cluster_1.5b_loss{0,1}.csv`
+  (all with `nice -n 19`, ~4 s each). Git `28553ec` + uncommitted changes. Calibration =
+  `results/lab/2026-10-05_rvr2_<m>_summary.csv` (the script's default).
+- **Result / notes:**
+  - TPOT: the script default 20 ms is an assumption; for 1.5B Claude passed the measured **32.6 ms**
+    (mean of TPOT p50 at 5 req/s, `results/lab/2026-10-05_normal_r5_summary.csv`); 0.5B/3B use the
+    20 ms default `[ASSUMED]` (only affects the `restart` policy).
+  - Rows with n = 32,768 are **extrapolated** beyond the measured 16,384 tokens; the 103.2 Gbit/s rows
+    = measured local CPU→GPU copy (12.9 GB/s).
+  - Cluster (1.5B, 4 decodes, 2 req/s, 10 Gbit/s, 10 trials): with backup loss 0, mean stall per hit
+    request 0.145 s (backup_lw_int8) – 0.242 s (backup) vs 0.945 s (recompute), 5.281 s (restart); with
+    backup loss 1 (backup on the crashed machine) all backup variants fall back to recompute (0.945 s),
+    as designed. All labelled MODEL output.
+  - New `docs/FUNDAMENTALS_QA.md`: 36 questions (basics, distributed serving, our project, method) +
+    follow-ups, each what / why / cost / example, every number with its source file or paper section.
+- **Files changed:** new `results/sim/2026-11-27_prelim_recovery_model_{0.5b,1.5b,3b}.csv`,
+  `results/sim/2026-11-27_prelim_cluster_1.5b_loss{0,1}.csv`, new `docs/FUNDAMENTALS_QA.md`, `LOG.md`.
+- **Next:** after E1: recalibrate S1 on `2026-11-27_e1_summary.csv` (`--calib`), then figures.
+
+### 2026-11-27 16:06 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** **E1** (recovery microbenchmark): Qwen2.5-1.5B, P + 1 D at 0.42 each, `--max-len 17408`,
+  int8 copies on; n = 512…16,384, g = 32/512, 5 prompts per (n, g), emulated links 0/25/10/1 Gbit/s,
+  layer-by-layer off/on, split at 1/10 Gbit/s × 0.25/0.5/0.75; fresh launch per seed, 3 seeds.
+- **Command(s):** `bash ftserve/run_lab.sh e1` (nohup, 15:24–16:05, `lab/runs/2026-11-27_e1.log`) =
+  per seed `python -m ftserve.pd_launch up --launch 2026-11-27_e1_s<s> --gpu 0 --model Qwen/Qwen2.5-1.5B-Instruct --decodes 1 --mem-p 0.42 --mem-d 0.42 --max-len 17408 --quant int8`
+  → `python -m ftserve.bench_recovery run --launch 2026-11-27_e1_s<s> --run-id 2026-11-27_e1_s<s> --seed <s>`
+  → `down`; then `python -m ftserve.analyze bench results/lab/2026-11-27_e1_s*.csv --tag 2026-11-27_e1`.
+  Git `28553ec` (meta.json; the E1 code path was unchanged by today's edits), vLLM 0.31.0, torch 2.13.0,
+  driver 596.71, RTX A4000. KV capacity 93,024 tokens per instance.
+- **Result:** `results/lab/2026-11-27_e1_s{1,2,3}.csv` (1,500 rows each, **0 NOT as expected**),
+  `results/lab/2026-11-27_e1_summary.csv` (0 rows dropped). Each seed ~14 min. 16K rows, g = 32, mean ±
+  95 % CI over 3 seeds (ms; speedup vs recompute), lw = layer-by-layer:
+  - recompute **1487.47 ± 8.12**; prefill (with synchronous fp16 + int8 saving) 1702.11 ± 42.43;
+    hand-off 119.2 ± 8.06.
+  - backup_fp16 lw: local **101.28 ± 3.83 (14.69×)**, 25 Gbit/s 175.15 ± 0.09 (8.49×), 10 Gbit/s
+    401.62 ± 3.85 (3.70×), **1 Gbit/s 3799.63 ± 18.08 (0.39× — slower than recompute)**.
+  - backup_int8 lw: local 299.65 ± 14.99 (4.97×), 10 Gbit/s 303.30 ± 14.56 (4.91×), 1 Gbit/s
+    2029.79 ± 2.28 (0.73×); 249.32 MB loaded vs 469.31 MB fp16.
+  - split (lw, load the first 25/50/75 %): 1 Gbit/s best = 25 % → **1280.98 ± 10.58 (1.16×, the only
+    variant faster than recompute at 1 Gbit/s)**; 10 Gbit/s best = 75 % → 557.01 ± 83.86 (2.68×).
+  - g = 512: recompute 1588.54 ± 42.75; backup_fp16 lw local 168.82 ± 75.17 (9.60×).
+  - Surprising, as found: without a slow link int8 is SLOWER than fp16 (299.65 vs 101.28 ms locally) —
+    unpacking 8-bit to fp16 costs more than it saves when loading is fast; int8 only pays at ≤ 10 Gbit/s.
+    Layer-by-layer helps in every fp16/int8 case at 16K (e.g. int8 local 508.96 → 299.65 ms).
+  - GPU memory reached 16,108 MiB during the 16K block (above the ~13.1 GB at shorter lengths); seed 3's
+    16K numbers matched seeds 1–2 (recompute 1485.7 vs 1485.5 / 1491.2 ms), so no slowdown was seen.
+- **Files changed:** new `results/lab/2026-11-27_e1_*` (7 files), `LOG.md`.
+- **Next:** chain started E3 at 16:05:46 (then E4, E2 reduced); S1 recalibration on E1.
+
+### 2026-11-27 16:07 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** S1 simulator **recalibrated on E1** (1.5B) + a check of the model against E1's own
+  measurements. New `sim/calib_from_e1.py` builds the table `recovery_sim.py --calib` reads.
+- **Command(s):** `python sim/calib_from_e1.py --e1 results/lab/2026-11-27_e1_summary.csv --overhead-from results/lab/2026-10-05_rvr2_1.5b_summary.csv --out results/sim/2026-11-27_calib_e1_1.5b.csv`;
+  `python sim/recovery_sim.py model --model 1.5b --tpot-ms 32.6 --calib results/sim/2026-11-27_calib_e1_1.5b.csv --out results/sim/2026-11-27_recovery_model_1.5b_e1calib.csv`;
+  `python sim/recovery_sim.py cluster --model 1.5b --tpot-ms 32.6 --calib <same> --backup-loss {0,1} --out results/sim/2026-11-27_cluster_1.5b_e1calib_loss{0,1}.csv` (nice -n 19).
+- **Result:** calibration = E1 `recompute` rows with g = 32 (length n + 32: 544 → 39.69 ms … 16,416 →
+  1487.47 ms) + overhead O = 24.0 ms = gpu_hit_ms at 512 tokens from the 5 Oct summary (E1 has no GPU-hit
+  row). **Model vs E1 measured, n = 16,384, g = 32 (ms):** recompute 1487.5 vs 1487.47; backup_fp16 lw
+  3782.1 vs 3799.6 (1 Gbit/s), 399.8 vs 401.6 (10), 174.3 vs 175.2 (25) → **within ~1 %**. backup_int8 lw
+  2020.5 vs 2029.8 (1 Gbit/s) but **223.6 vs 303.3 (10) and 103.9 vs 298.1 (25): the model is optimistic
+  for int8 at fast links** — it scales bytes by 34/64 and ignores the measured unpack cost (int8 local
+  299.65 vs fp16 local 101.28 ms in E1). Split (model's best L vs best of 3 measured fractions): 1174.9 vs
+  1281.0 (1 Gbit/s), 341.1 vs 557.0 (10 Gbit/s) → **model optimistic for split**. Cluster (MTBF 60 min,
+  loss 0): mean stall recompute 0.668 s, backup 0.239 s, backup_lw_int8 0.147 s, split 0.198 s, restart
+  4.650 s; loss 1: all backup variants = recompute (0.668 s). All MODEL output.
+- **Decision/Change:** none by Claude. **For Devansh/Anamika:** either label S1's int8/split rows at
+  ≥ 10 Gbit/s as optimistic, or add the measured int8 unpack cost to `recovery_sim.py`.
+- **Files changed:** new `sim/calib_from_e1.py`, new `results/sim/2026-11-27_calib_e1_1.5b.csv`,
+  `results/sim/2026-11-27_recovery_model_1.5b_e1calib.csv`, `results/sim/2026-11-27_cluster_1.5b_e1calib_loss{0,1}.csv`, `LOG.md`.
+
+### 2026-11-27 16:10 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: CODE
+- **What:** E1 figures + figure check (Abhinav's task, done for the team).
+- **Command(s):** `python -m ftserve.plots bench results/lab/2026-11-27_e1_summary.csv --g {32,512} --out figures/2026-11-27_e1`
+  (first run with `--out figures/2026-11-27_e1_g<g>` gave doubled names `_g32_g32_*`; those 6 files,
+  written by Claude a minute earlier, were deleted and regenerated with the correct `--out`).
+- **Figure check found:** (1) split figure had no recompute reference line, so its key point (at 1 Gbit/s
+  only "load 25 %" beats recompute: 1280.98 vs 1487.47 ms) was invisible; (2) log axes labelled 10^0 / 2^9
+  instead of plain numbers; (3) vs-length figure did not say which restore it shows.
+- **Changes:** `ftserve/plots.py` `bench`: new `plain_ticks()` (plain numbers, ticks at the measured
+  lengths / link speeds), legend title "backup in local RAM, loaded at once" on the vs-length figure, recompute
+  line on the split figure. Data and calculations unchanged. Unit tests re-run: 15 OK.
+- **Result:** `figures/2026-11-27_e1_g{32,512}_{vs_length,vs_gbps,split}.png` (6 files), checked by eye
+  against `results/lab/2026-11-27_e1_summary.csv`.
+- **Files changed:** `ftserve/plots.py`, `LOG.md`, 6 new PNGs in `figures/`.

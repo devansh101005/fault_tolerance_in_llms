@@ -18,6 +18,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import FuncFormatter, NullFormatter  # noqa: E402
 
 # fixed colour + marker per condition (validated categorical palette, in slot order)
 STYLE = {
@@ -61,6 +62,15 @@ def save(fig, out, name):
     print("wrote", path)
 
 
+def plain_ticks(axis, values=None):
+    """Log axes labelled with plain numbers (512, 1024 / 1, 10, 25) instead of 2^9 or 10^0;
+    with `values`, ticks only at the measured points (slide readability, as in lab/analyze_lab.py)."""
+    if values:
+        axis.set_ticks(sorted(set(values)))
+    axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+    axis.set_minor_formatter(NullFormatter())
+
+
 def line(ax, xs, ys, cis, cond, label=None):
     color, marker, name = STYLE[cond]
     ax.errorbar(xs, ys, yerr=[c or 0 for c in cis], color=color, marker=marker, markersize=6,
@@ -80,8 +90,10 @@ def cmd_bench(a):
                  [num(x["ci95_ms"]) for x in xs], cond)
     ax.set_xscale("log", base=2)
     ax.set_yscale("log")
+    plain_ticks(ax.xaxis, [int(x["length"]) for x in rows])
+    plain_ticks(ax.yaxis)
     axes(ax, "prompt length n (tokens)", f"time to resume after crash (ms), g = {a.g}")
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, title="backup in local RAM, loaded at once", title_fontsize=8)
     save(fig, a.out, f"g{a.g}_vs_length")
 
     # 2. recovery time vs emulated link speed, longest prompt
@@ -103,6 +115,8 @@ def cmd_bench(a):
         ax.axhline(num(rec[0]["ms"]), color=STYLE["recompute"][0], linewidth=2,
                    label=STYLE["recompute"][2])
     ax.set_xscale("log")
+    plain_ticks(ax.xaxis, [float(x["gbps"]) for x in rows if float(x["gbps"]) > 0
+                           and x["condition"] in ("backup_fp16", "backup_int8")])
     axes(ax, "link speed to the backup (Gbit/s, emulated)", f"time to resume (ms), n = {n}, g = {a.g}")
     ax.legend(frameon=False, fontsize=8)
     save(fig, a.out, f"g{a.g}_vs_gbps")
@@ -116,6 +130,9 @@ def cmd_bench(a):
             ax.errorbar([float(x["load_frac"]) for x in ys], [num(x["ms"]) for x in ys],
                         yerr=[num(x["ci95_ms"]) or 0 for x in ys], color=STYLE["split"][0], marker="D",
                         markersize=6, linewidth=2, capsize=3, linestyle=style, label=f"{gbps:g} Gbit/s")
+        if rec:  # the line to beat: at 1 Gbit/s only a small loaded share is faster than recomputing
+            ax.axhline(num(rec[0]["ms"]), color=STYLE["recompute"][0], linewidth=2,
+                       label=STYLE["recompute"][2])
         axes(ax, "share of the backup loaded (rest recomputed)", f"time to resume (ms), n = {n}, g = {a.g}")
         ax.legend(frameon=False, title="link speed")
         save(fig, a.out, f"g{a.g}_split")
