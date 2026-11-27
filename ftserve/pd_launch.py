@@ -73,7 +73,11 @@ def cmd_up(a):
     state = dict(launch=a.launch, mock=a.mock, model=a.model, gpu_mem=a.mem_d, extra=[], pythonpath=ROOT,
                  mock_script=os.path.join("ftserve", "mock_pd.py") if a.mock else None,
                  workers=[], pd={"roles": roles, "store": store, "block_size": BLOCK, "quant": a.quant})
+    # --no-enable-chunked-prefill: never split a prompt over several steps (a split prompt is NOT
+    # backed up). With chunking on, a prompt arriving while another is prefilled in the same step
+    # was split: 198 "NOT backed up" warnings in the first E2 attempt (LOG 2026-11-27).
     common = ["--max-model-len", str(a.max_len), "--max-num-batched-tokens", str(a.max_len),
+              "--no-enable-chunked-prefill",
               "--block-size", str(BLOCK), "--max-num-seqs", str(a.max_seqs)] + a.extra.split()
     for i, role in enumerate(roles):
         kv_role = "kv_producer" if role == "prefill" else "kv_consumer"

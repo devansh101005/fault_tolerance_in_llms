@@ -1,0 +1,3 @@
+label,runs,interrupted,interrupted_ci95,stall_mean_s,stall_mean_s_ci95,stall_max_s,stall_max_s_ci95,detect_mean_s,detect_mean_s_ci95,e2e_hit_mean_s,e2e_hit_mean_s_ci95,slo_share,slo_share_ci95,ok_share,ok_share_ci95,store_peak_mb,store_peak_mb_ci95
+backup_coldrestart,3,3.3333,5.7373,34.2332,7.2164,34.2334,7.2159,0.0306,0.0068,40.1405,7.8894,0.7378,0.1809,1.0,0.0,3657.77,1040.2893
+recompute_coldrestart,3,3.3333,5.7373,33.6543,3.1333,33.7129,2.984,0.0305,0.0021,39.8329,5.1753,0.7496,0.1513,1.0,0.0,2945.55,767.7757

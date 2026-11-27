@@ -1287,3 +1287,118 @@ planning chats, so their times are approximate.
   `2026-11-27_e4_*_s?.csv`, so seed 1 is included), then `E2_TAGS="ref recompute retry_prefill backup backup_int8_lw" bash ftserve/run_lab.sh e2`;
   logs `lab/runs/2026-11-27_{resume2,e4_rerun2,e2}.log`.
 - **Files changed:** `LOG.md`.
+
+### 2026-11-27 17:17 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Devansh (told Claude) | type: DECISION
+- **What:** Devansh had to leave the lab and asked Claude to finish today's remaining work on its own and
+  then commit: "I want that u do all and at last commit too yes this time i want rule to break … automate
+  all task then commit".
+- **Decision/Change:** **one-time exception** to the CLAUDE.md git rule, for this session only: Claude may run
+  `git add` + `git commit` ONCE, after E4/E2, their analysis, figures and LOG entries are done and the GPU
+  shows none of our processes. **No push** (no credential helper on the lab PC; Devansh pushes himself).
+  CLAUDE.md is not changed; the normal rule applies again after this commit.
+- **Next:** E4 seeds 2–3 + E2 (reduced) running since 17:00; then analysis, figures, LOG, commit.
+
+### 2026-11-27 17:20 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** **E4** (does a decode crash spread to the prefill side?): Qwen2.5-1.5B, P + **1** D at 0.42,
+  `--max-len 8448`, 1 req/s, n ∈ {1024, 2048, 4096}, 256 output tokens, 180 s, kill D at 60 s, cold restart
+  5 s later; policies backup vs recompute; 3 seeds. Seed 1 ran 16:31–16:40 (before the power cut), seeds 2–3
+  17:00–17:14.
+- **Command(s):** `bash ftserve/run_lab.sh e4` (seed 1; log `lab/runs/2026-11-27_e4_rerun.log`) and
+  `SEEDS="2 3" bash ftserve/run_lab.sh e4` (`lab/runs/2026-11-27_e4_rerun2.log`); each run =
+  `python -m ftserve.pd_loadgen --launch 2026-11-27_e4 --run-id 2026-11-27_e4_<p>_s<s> --policy <p> --rate 1 --duration 180 --lengths 1024,2048,4096 --max-tokens 256 --kill-worker 1 --kill-at 60 --restart-after 5 --seed <s>`;
+  analysis `python -m ftserve.analyze crash results/lab/2026-11-27_e4_*_s?.csv --tag 2026-11-27_e4`; figures
+  `python -m ftserve.plots timeline results/lab/2026-11-27_e4_{backup,recompute}_s1.csv --out figures/<run>`.
+  Git `c090e66` + the uncommitted restart fix (seed 1) / committed state (seeds 2–3 after Devansh's commit).
+- **Result:** `results/lab/2026-11-27_e4_{backup,recompute}_s{1,2,3}.*`, `…_e4_runs.csv`, `…_e4_summary.csv`.
+  **All 6 runs: every request ok** (188 / 166 / 172 per seed), 2–6 interrupted per run; reload of D 26.5 s (seed 1).
+  P's KV capacity (its log): **112,912 tokens** (13.37 × 8,448). Mean ± 95 % CI over 3 seeds:
+  - stall of interrupted requests: backup **34.23 ± 7.22 s**, recompute **33.65 ± 3.13 s**; e2e of hit requests
+    40.14 ± 7.89 vs 39.83 ± 5.18 s; detect 0.031 s; SLO share 0.7378 ± 0.1809 vs 0.7496 ± 0.1513.
+    → With ONE decode instance, hit requests wait for the cold restart (~26.5 s); the backup cannot shorten that
+    (no survivor to restore on). This is the propagation scenario, not a recovery-speed test.
+  - **Backup memory during the outage:** store peak 3,657.77 MB (backup) vs 2,945.55 MB (recompute) (summary);
+    seed 1 timeline: before the kill max 1,563 MB (backup) / 403 MB (recompute), between 60 and 95 s max
+    3,487 / 2,733 MB. New prompts are still prefilled and their hand-off copies pile up while no decode instance
+    takes them; backup also keeps copies of in-flight requests. Memory drops once D is back (~92 s).
+  - **Prefill side: no queueing** — `p_waiting` stayed 0 in all three seed timelines checked (s1 both policies, s2
+    backup) while `p_running` reached 3 and `p_kv_usage` 7.3–7.5 % (so the metrics are read). At 1 req/s the
+    decode crash did not block the prefill instance: our store copies KV to host memory at once (D-12 point 5),
+    so the only spill-over measured is host-memory growth of the backup store (~+2–3 GB in 30 s here).
+- **Figures:** `figures/2026-11-27_e4_{backup,recompute}_s1_{store_mb,p_waiting}.png` (checked by eye).
+- **Files changed:** new E4 results (recompute/backup × 3 seeds, runs, summary) and 4 PNGs, `LOG.md`.
+
+### 2026-11-27 18:04 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: ISSUE
+- **What:** **First E2 attempt (17:14–17:56) failed in seeds 2–3**; diagnosed, three fixes, E2 re-run started
+  18:02 with all 3 seeds. Command was `E2_TAGS="ref recompute retry_prefill backup backup_int8_lw" bash ftserve/run_lab.sh e2`
+  (P + 2 D of 1.5B at 0.30, `--max-len 8448`, fixed KV 0.91 GiB, n = 1K–8K, 1 req/s, 120 s, 256 tokens).
+- **Result of attempt 1:** seed 1, all 5 configs: 121/121 requests ok (11–17 interrupted per crash config).
+  `ref_s2` (no planned crash): 43/104 ok, 61 `timeout`; every later run (9): **0 ok**, all `error: prefill returned no token`.
+- **Cause (from `lab/runs/2026-11-27_e2_{prefill0,decode1,decode2}.out`):**
+  1. During seed 2 both decode instances crawled: generation ~23–33 tok/s with 4–9 requests running and KV use
+     65–91 % (vLLM stats lines 17:30–17:35; healthy is ~1,000 tok/s). With `--kv-cache-memory-bytes` vLLM
+     **skips memory profiling** ("reserved 0.91 GiB … skipped memory profiling", instance logs), so no room is set
+     aside for activations; 3 instances + 8K prompts + backup loads most likely exceeded the 16 GB and WSL spilled
+     to system RAM (as in D-09) `[UNVERIFIED: GPU memory was not logged during attempt 1]` → requests timed out.
+  2. When a request timed out, the client deleted its backup while the prefill was still writing it; at
+     **17:35:48** `save_kv_layer` failed (`SafetensorError … No such file or directory` under `/dev/shm/csd493_kv/…`)
+     **inside vLLM's forward pass and killed the prefill engine** (`EngineDeadError`). Its `/health` still answered,
+     so the runs went on and every request failed. Design flaws: a backup I/O error must never stop serving; and
+     the folder was re-created on every layer, so a half-written backup could have been marked complete.
+  3. Separately, **198 prompts were "NOT backed up"** in attempt 1 (prefill split them because another prompt was
+     prefilled in the same step: chunked prefill). E4 had 2 such prompts out of 1,052 requests; E1 and E3 had 0.
+- **Fixes:** (a) `ftserve/backup_connector.py` `save_kv_layer`: any error stops saving THAT backup and logs a warning
+  (never raises); the folder is created once and not re-created; `wait_for_save` marks complete only if every layer
+  was saved and the folder exists. (b) `ftserve/pd_launch.py`: `--no-enable-chunked-prefill` for every instance
+  (prompts are never split; `--max-num-batched-tokens = --max-len` already). (c) `ftserve/run_lab.sh` `e2`:
+  `E2_MAXLEN` / `E2_LENGTHS` overrides; E2 re-run with **fallback F2 (PLAN §4: "--max-len 4352")**: `--max-len 4352`,
+  n ∈ {1024, 2048, 4096}. Unit tests after (a)–(c): 15 OK.
+- **Files moved (not deleted):** all 63 files of attempt 1 → `results/lab/2026-11-27_e2_attempt1/` (+ `run_lab_e2.log`);
+  seed 1 there is valid data for the 8K setup, seeds 2–3 are invalid (prefill dead).
+- **Decision/Change:** E2 = F2 sizes (1K–4K prompts) for all 3 seeds; E1 covers 512–16K without load.
+- **Re-run:** `E2_MAXLEN=4352 E2_LENGTHS=1024,2048,4096 E2_TAGS="ref recompute retry_prefill backup backup_int8_lw" bash ftserve/run_lab.sh e2`
+  (18:02, `lab/runs/2026-11-27_e2b.log`), GPU memory logged every 5 s to `results/lab/2026-11-27_e2_gpumem.csv`.
+- **Files changed:** `ftserve/backup_connector.py`, `ftserve/pd_launch.py`, `ftserve/run_lab.sh`, `LOG.md`.
+
+### 2026-11-27 18:41 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** **E2** (crash under load, re-run after the fixes of the 18:04 entry): Qwen2.5-1.5B, P + 2 D at 0.30,
+  fixed KV 0.91 GiB = 33,952 tokens each, **F2 sizes** `--max-len 4352`, n ∈ {1024, 2048, 4096}, 1 req/s, 120 s,
+  256 tokens, kill decode 1 at 60 s (then `workers.py restart`), configs ref / recompute / retry_prefill / backup /
+  backup_int8_lw (F4), 3 seeds, one launch. 18:02–18:40.
+- **Command(s):** `E2_MAXLEN=4352 E2_LENGTHS=1024,2048,4096 E2_TAGS="ref recompute retry_prefill backup backup_int8_lw" bash ftserve/run_lab.sh e2`
+  (`lab/runs/2026-11-27_e2b.log`); figures `python -m ftserve.plots crash results/lab/2026-11-27_e2_summary.csv --out figures/2026-11-27_e2`
+  and `python -m ftserve.plots timeline results/lab/2026-11-27_e2_backup_s1.csv --out figures/2026-11-27_e2_backup_s1`.
+  meta.json git `7a41da0` (Devansh's commit) + uncommitted fixes (connector save safety, no chunked prefill,
+  run_lab overrides). GPU memory every 5 s: `results/lab/2026-11-27_e2_gpumem.csv` (466 rows, **max 14,103 MiB**).
+- **Result:** `results/lab/2026-11-27_e2_{ref,recompute,retry_prefill,backup,backup_int8_lw}_s{1,2,3}.*`,
+  `…_e2_runs.csv`, `…_e2_summary.csv`. **All 15 runs: every request ok** (121 / 104 / 99 per seed); prefill log
+  since the relaunch: **0 "NOT backed up" / "NOT saved"**. Interrupted per crash run: 6 / 1 / 3 (seeds 1/2/3).
+  Mean ± 95 % CI over 3 seeds (stall = time a hit request waits from the crash to its next token):
+  - stall mean: **backup 0.1592 ± 0.1349 s**, backup_int8_lw 0.2500 ± 0.3478 s, **recompute 0.5323 ± 0.6286 s**,
+    retry_prefill 0.5194 ± 0.3548 s; stall max: 0.1595 / 0.2504 / 0.7400 / 0.5413 s; detect 0.031–0.039 s;
+    e2e of hit requests 8.83 / 8.89 / 9.48 / 9.31 s.
+  - SLO share (TTFT ≤ 2 s and every gap ≤ 1 s): 0.900 / 0.903 / 0.897 / 0.903; no-crash ref 0.841 ± 0.081.
+  - backup-store peak: backup 1,891 MB, backup_int8_lw 804 MB, recompute 366 MB, retry_prefill 537 MB, ref 2,120 MB.
+  - Same tokens as the no-crash run (`analyze compare`), interrupted requests: backup 10/10, backup_int8_lw 9/10,
+    recompute 9/10, retry_prefill 10/10; all requests: 114–115/121, 103/104, 96–97/99 per seed.
+  - **Reading (honest):** the backup cut the mean stall ~3.3× vs recompute (0.159 vs 0.532 s), but only 10
+    requests were interrupted in total, so the CIs overlap → a trend, not a significant result. E1 gives the
+    controlled per-request comparison.
+  - **Surprising, as found:** the no-crash reference has a LOWER SLO share (0.841) than the crash runs (~0.90).
+    Each seed's ref is the first run after a fresh launch (s1) or after decode 1 was restarted (s2, s3), so it may
+    run on "cold" instances `[UNVERIFIED]`. Figure check: the stall figure's symmetric t-CIs go below 0 (n = 3);
+    explain in the report or plot per-run points.
+- **Files changed:** new E2 results (15 runs × 4 files + runs/summary + gpumem), 4 PNGs in `figures/`, `LOG.md`.
+
+### 2026-11-27 18:43 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: NOTE
+- **What:** End of the lab day. All Phase-1 experiments of `docs/LAB_PROMPT_PHASE1.md` are done (E0, E0b, E1, E3,
+  E4, E2 reduced with F2 sizes) + figures + S1 recalibration; summary for Devansh in `docs/LAB_DAY_2026-11-27.md`.
+- **Checks:** GPU 0 MiB, no GPU processes, no process of ours running; `/dev/shm/csd493_kv` emptied by `down`;
+  `/dev/shm` still holds 28 small `sem.mp-*` semaphore files leaked by our vLLM processes (vLLM's
+  resource_tracker warns about them) — harmless, gone at the next reboot; not deleted (would need Devansh's OK).
+  Unit tests: 15 OK. Largest file in the commit: `results/lab/2026-11-27_e2_attempt1/` (1.2 MB in total).
+- **Commit:** made by Claude **once**, under the one-time exception recorded in the entry headed
+  "2026-11-27 17:1x … type: DECISION" (Devansh: "this time i want rule to break"). **Not pushed** — Devansh runs `git push`.
+  After this commit the normal CLAUDE.md git rule applies again.
+- **Next (Devansh):** `git push`; read `docs/LAB_DAY_2026-11-27.md` §4 (decisions: G1 wording, S1 int8/split label,
+  E2 setup sentence in the report, E2 figure CI note).
+- **Ref:** the one-time exception entry is the one headed "2026-11-27 17:17 … type: DECISION".

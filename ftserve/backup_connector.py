@@ -164,6 +164,7 @@ class BackupConnector(ExampleConnector):
         self._plan: dict[str, dict] = {}       # scheduler side: request id -> what to load
         self._loaders: list[Loader] = []       # worker side: loads of the current step
         self._kv_layers: dict[str, torch.Tensor] = {}
+        self._save_state: dict[str, str] = {}  # this step: backup key -> "ok" | "stop"
         os.makedirs(self._store, exist_ok=True)
         logger.info("BackupConnector: store=%s quant=%s saves=%s loads=%s",
                     self._store, self._quant, self._saves, self._loads)
@@ -266,27 +267,43 @@ class BackupConnector(ExampleConnector):
     def save_kv_layer(self, layer_name, kv_layer, attn_metadata, **kwargs):
         if not self.has_connector_metadata():
             return
+        # A failed backup must NEVER take the serving engine down: an exception here runs inside
+        # vLLM's forward pass and killed the prefill engine in E2 (LOG 2026-11-27: the client had
+        # deleted the folder of a timed-out request while it was being written). On any error we
+        # stop saving that backup; it is never marked complete, so a crash of its decode instance
+        # falls back to recompute. The folder is created once (first layer) and never re-created.
         for job in self._get_connector_metadata().jobs:
-            if not job.is_store:
+            if not job.is_store or self._save_state.get(job.key) == "stop":
                 continue
             d = os.path.join(self._store, job.key)
-            os.makedirs(d, exist_ok=True)
-            with gpu_sync_allowed():
-                slots = job.slots.to(kv_layer.device, non_blocking=True)
-                kv = kv_layer[slots // self._block_size, :, slots % self._block_size]
-                safetensors.torch.save_file(kvquant.pack(kv, "none"),
-                                            os.path.join(d, f"{layer_name}.safetensors"))
-                if self._quant == "int8":
-                    safetensors.torch.save_file(kvquant.pack(kv, "int8"),
-                                                os.path.join(d, f"{layer_name}.int8.safetensors"))
+            try:
+                if job.key not in self._save_state:
+                    os.makedirs(d, exist_ok=True)
+                    self._save_state[job.key] = "ok"
+                elif not os.path.isdir(d):
+                    raise FileNotFoundError(f"backup folder deleted while saving: {d}")
+                with gpu_sync_allowed():
+                    slots = job.slots.to(kv_layer.device, non_blocking=True)
+                    kv = kv_layer[slots // self._block_size, :, slots % self._block_size]
+                    safetensors.torch.save_file(kvquant.pack(kv, "none"),
+                                                os.path.join(d, f"{layer_name}.safetensors"))
+                    if self._quant == "int8":
+                        safetensors.torch.save_file(kvquant.pack(kv, "int8"),
+                                                    os.path.join(d, f"{layer_name}.int8.safetensors"))
+            except Exception as e:  # noqa: BLE001 -- logged; serving must go on
+                self._save_state[job.key] = "stop"
+                logger.warning("BackupConnector: backup %s NOT saved (%s) -- recompute if needed", job.key, e)
 
     def wait_for_save(self):
         """Called once per step after the forward pass (metadata still bound)."""
         if self.has_connector_metadata():
             for job in self._get_connector_metadata().jobs:
-                if job.is_store:
+                # complete only if every layer was saved and the folder still exists
+                if job.is_store and self._save_state.get(job.key) == "ok" \
+                        and os.path.isdir(os.path.join(self._store, job.key)):
                     kvstore.mark_complete(self._store, job.key,
                                           {"tokens": job.n, "quant": self._quant, "t": time.time()})
+        self._save_state = {}
         for loader in self._loaders:
             if loader.thread is not None:
                 loader.thread.join(timeout=10)

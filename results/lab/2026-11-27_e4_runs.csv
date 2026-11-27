@@ -1,0 +1,7 @@
+run,label,seed,requests,ok_share,interrupted,failed,stall_mean_s,stall_max_s,detect_mean_s,e2e_hit_mean_s,slo_share,store_peak_mb
+2026-11-27_e4_backup_s1,backup_coldrestart,1,188,1.0,6,0,32.6949,32.6956,0.0316,37.9933,0.7128,3486.7
+2026-11-27_e4_backup_s2,backup_coldrestart,2,166,1.0,2,0,37.5836,37.5836,0.0275,43.7884,0.6807,4134.96
+2026-11-27_e4_backup_s3,backup_coldrestart,3,172,1.0,2,0,32.4211,32.4211,0.0328,38.6397,0.8198,3351.65
+2026-11-27_e4_recompute_s1,recompute_coldrestart,1,188,1.0,6,0,32.7504,32.9237,0.03,38.2765,0.7181,2733.34
+2026-11-27_e4_recompute_s2,recompute_coldrestart,2,166,1.0,2,0,35.0952,35.0952,0.0315,42.1994,0.7108,3300.12
+2026-11-27_e4_recompute_s3,recompute_coldrestart,3,172,1.0,2,0,33.1172,33.1198,0.0301,39.0227,0.8198,2803.19

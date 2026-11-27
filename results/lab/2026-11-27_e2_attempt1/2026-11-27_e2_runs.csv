@@ -1,0 +1,16 @@
+run,label,seed,requests,ok_share,interrupted,failed,stall_mean_s,stall_max_s,detect_mean_s,e2e_hit_mean_s,slo_share,store_peak_mb
+2026-11-27_e2_backup_int8_lw_s1,backup_int8_lw,1,121,1.0,13,0,11.0917,15.1662,0.041,32.9061,0.0083,3047.98
+2026-11-27_e2_backup_int8_lw_s2,backup_int8_lw,2,104,0.0,0,104,,,,,0.0,0.0
+2026-11-27_e2_backup_int8_lw_s3,backup_int8_lw,3,99,0.0,0,99,,,,,0.0,0.0
+2026-11-27_e2_backup_s1,backup,1,121,1.0,17,0,10.6059,16.6636,0.0475,39.1767,0.0083,4580.5
+2026-11-27_e2_backup_s2,backup,2,104,0.0,0,104,,,,,0.0,0.0
+2026-11-27_e2_backup_s3,backup,3,99,0.0,0,99,,,,,0.0,0.0
+2026-11-27_e2_recompute_s1,recompute,1,121,1.0,11,0,16.0572,27.6175,0.0333,80.2878,0.0,4278.47
+2026-11-27_e2_recompute_s2,recompute,2,104,0.0,0,104,,,,,0.0,0.0
+2026-11-27_e2_recompute_s3,recompute,3,99,0.0,0,99,,,,,0.0,0.0
+2026-11-27_e2_ref_s1,backup_nocrash,1,121,1.0,0,0,,,,,0.0083,3253.09
+2026-11-27_e2_ref_s2,backup_nocrash,2,104,0.4135,10,61,10.5014,24.2155,,184.4861,0.0962,1423.28
+2026-11-27_e2_ref_s3,backup_nocrash,3,99,0.0,0,99,,,,,0.0,0.0
+2026-11-27_e2_retry_prefill_s1,retry_prefill,1,121,1.0,17,0,11.3709,17.4635,0.0358,57.3945,0.0083,4698.29
+2026-11-27_e2_retry_prefill_s2,retry_prefill,2,104,0.0,0,104,,,,,0.0,0.0
+2026-11-27_e2_retry_prefill_s3,retry_prefill,3,99,0.0,0,99,,,,,0.0,0.0

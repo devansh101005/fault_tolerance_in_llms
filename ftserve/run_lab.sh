@@ -46,14 +46,17 @@ e1() {  # recovery microbenchmark: P + 1 decode, one fresh launch per seed
 
 e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; every policy, 3 seeds
   L=${D}_e2
+  # E2_MAXLEN / E2_LENGTHS: fallback F2 ("--max-len 4352") when 3 x 1.5B with 8K prompts overloads the
+  # 16 GB GPU (first E2 attempt, LOG 2026-11-27). Unset = the original 8448 / 1K-8K.
+  ML=${E2_MAXLEN:-8448}; LENGTHS=${E2_LENGTHS:-1024,2048,4096,8192}
   python -m ftserve.pd_launch up --launch $L --gpu $GPU --model "$MODEL" --decodes 2 \
-      --mem-p 0.30 --mem-d 0.30 --max-len 8448 --quant int8 \
+      --mem-p 0.30 --mem-d 0.30 --max-len $ML --quant int8 \
       --extra "--kv-cache-memory-bytes 973758055"
   # fixed KV size (0.91 GiB = 33,952 tokens each, vLLM's own suggestion for a 0.30 share): with 3
   # instances on the WSL GPU the 3rd one's memory profiling counted the others' memory as its own
   # ("Available KV cache memory: -6.91 GiB") and it would not start (LOG 2026-11-27, E0b)
   trap "down $L" EXIT
-  COMMON="--rate 1 --duration 120 --lengths 1024,2048,4096,8192 --max-tokens 256"
+  COMMON="--rate 1 --duration 120 --lengths $LENGTHS --max-tokens 256"
   configs=(
     "ref|--policy backup"                                         # no crash: reference tokens
     "restart|--policy restart"
