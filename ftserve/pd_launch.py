@@ -70,7 +70,7 @@ def cmd_up(a):
     os.environ["PYTHONPATH"] = ROOT + os.pathsep + os.environ.get("PYTHONPATH", "")
 
     roles = ["prefill"] + ["decode"] * a.decodes
-    state = dict(launch=a.launch, mock=a.mock, model=a.model, gpu_mem=a.mem_d, extra=[],
+    state = dict(launch=a.launch, mock=a.mock, model=a.model, gpu_mem=a.mem_d, extra=[], pythonpath=ROOT,
                  mock_script=os.path.join("ftserve", "mock_pd.py") if a.mock else None,
                  workers=[], pd={"roles": roles, "store": store, "block_size": BLOCK, "quant": a.quant})
     common = ["--max-model-len", str(a.max_len), "--max-num-batched-tokens", str(a.max_len),

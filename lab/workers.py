@@ -84,6 +84,12 @@ def start(state, w):
         # FlashInfer's top-k/top-p sampler compiles a CUDA kernel on first use, which needs the
         # full CUDA toolkit (nvcc); the lab PC has only the driver. Use vLLM's PyTorch sampler.
         env.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
+    if state.get("pythonpath"):
+        # set by ftserve/pd_launch.py so vLLM can import our connector. Stored in the launch state,
+        # not only in pd_launch's own environment, so a RESTART from another process (pd_loadgen,
+        # `workers.py restart`) gets it too; without it the restarted instance died with
+        # "No module named 'ftserve'" (LOG 2026-11-27, E4).
+        env["PYTHONPATH"] = state["pythonpath"] + os.pathsep + env.get("PYTHONPATH", "")
     if w["gpu"] is not None:
         env["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"  # so GPU numbers mean the same as in nvidia-smi
         env["CUDA_VISIBLE_DEVICES"] = w["gpu"]

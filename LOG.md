@@ -1230,3 +1230,60 @@ planning chats, so their times are approximate.
 - **Result:** `figures/2026-11-27_e1_g{32,512}_{vs_length,vs_gbps,split}.png` (6 files), checked by eye
   against `results/lab/2026-11-27_e1_summary.csv`.
 - **Files changed:** `ftserve/plots.py`, `LOG.md`, 6 new PNGs in `figures/`.
+
+### 2026-11-27 16:30 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: ISSUE
+- **What:** The chain (`ftserve/chain_after_e1.sh`, `lab/runs/2026-11-27_chain.log`) ran **E3** (16:05–16:14,
+  exit 0) and **E4** (16:15–16:26), which **failed**; the chain then stopped as designed (E2 not started).
+  GPU 0 MiB after the failure (each step's `trap down` stopped our instances).
+- **Cause:** in the first E4 run (`e4_backup_s1`) decode 1 was killed at t = 60.0 s and restarted by
+  `pd_loadgen` at 65.0 s; the restart ended at 73.5 s with `reload_s=None` because the new vLLM process
+  died at start-up: **`ModuleNotFoundError: No module named 'ftserve'`** (`lab/runs/2026-11-27_e4_decode1.out`,
+  2nd start). `pd_launch up` puts the repo root on PYTHONPATH only in its OWN process environment; a
+  restart from another process (`pd_loadgen`, `python lab/workers.py restart` in E2) did not have it.
+  With no decode instance left only 58/188 requests finished; the next run (`e4_recompute_s1`) then tried
+  to kill the dead PID 33061 and `workers.kill` correctly refused ("not a live worker of this launch").
+  Not caught by the unit tests (the mock servers are started as scripts, not imported via PYTHONPATH).
+- **Fix:** `ftserve/pd_launch.py` stores `pythonpath=ROOT` in the launch state; `lab/workers.py` `start()`
+  prepends `state["pythonpath"]` to the worker's PYTHONPATH (comment says why). Test on the GPU (0.5B,
+  P + 1 D, launch `2026-11-27_restarttest`): kill decode 1, then `env -u PYTHONPATH python lab/workers.py restart …`
+  → ready after 27.0 s, healthy, vLLM log "Creating v1 connector with name: BackupConnector"; `down`, GPU
+  0 MiB. Unit tests re-run: 15 OK.
+- **Files moved (not deleted):** the invalid first E4 run `results/lab/2026-11-27_e4_backup_s1.{csv,meta.json,timeline.csv,tokens.jsonl}`
+  → `lab/runs/2026-11-27_e4_failed/` (git-ignored) with a copy of `2026-11-27_e4.log`, so the re-run can use
+  the same run ids. **E3 results are valid** (E3 does not restart instances).
+- **Files changed:** `lab/workers.py`, `ftserve/pd_launch.py`, `LOG.md`.
+- **Next:** re-run E4, then E2 (reduced, `E2_TAGS`), chained.
+
+### 2026-11-27 16:32 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** **E3** (does an 8-bit backup change the output?), run by the chain 16:05–16:14: Qwen2.5-1.5B,
+  P + 1 D at 0.42, `--max-len 8448`, real text (`data/pg1342.txt`), greedy, n = 1,024 and 4,096, 30 prompts
+  each, 128 tokens, crash points g = 16 / 64; conditions recompute (control) / backup_fp16 / backup_int8.
+- **Command(s):** `bash ftserve/run_lab.sh e3` (from `ftserve/chain_after_e1.sh`, log `lab/runs/2026-11-27_e3.log`) =
+  `python -m ftserve.quality run --launch 2026-11-27_e3 --run-id 2026-11-27_e3_n<n> --text-file data/pg1342.txt --length <n> --prompts 30 --max-tokens 128 --gs 16,64`
+  + `python -m ftserve.analyze quality …`; figures `python -m ftserve.plots quality results/lab/2026-11-27_e3_n<n>_summary.csv --out figures/2026-11-27_e3_n<n>`.
+  Git `28553ec` + uncommitted changes (incl. the new `vs_recompute` columns in `analyze.py`).
+- **Result:** `results/lab/2026-11-27_e3_n{1024,4096}.csv` (180 rows each, **0 NOT as expected**), `…_summary.csv`,
+  `…_kverr.csv`; figures `figures/2026-11-27_e3_n{1024,4096}_quality.png`. match_mean ± 95 % CI (vs_recompute):
+  - n = 1,024: recompute g16 0.4006 ± 0.1200, g64 0.6156 ± 0.1361; backup_fp16 g16 0.4321 (+0.0316 ± 0.1206),
+    g64 0.5932 (−0.0224 ± 0.1267); backup_int8 g16 0.3830 (−0.0176 ± 0.0882), g64 0.6604 (+0.0448 ± 0.1646).
+  - n = 4,096: recompute g16 0.3908 ± 0.1030, g64 0.5641 ± 0.1262; backup_fp16 g16 0.3958 (+0.0051 ± 0.1251),
+    g64 0.5422 (−0.0219 ± 0.1197); backup_int8 g16 0.4045 (+0.0137 ± 0.1084), g64 0.4786 (−0.0854 ± 0.1198).
+  - **Every vs_recompute CI includes 0** → with 30 prompts, neither the fp16 nor the 8-bit restore changes the
+    output more than a plain recompute does. Even recompute matches the no-crash output only 0.39–0.62 (greedy
+    near-ties, see the diagnosis entry written 15:17). Largest negative point estimate: int8, n = 4,096, g = 64
+    (−0.085, not significant). 8-bit KV error per layer (140 rows per n): rel. L2 mean 0.0072, range 0.0060–0.0097.
+- **Files changed:** new `results/lab/2026-11-27_e3_*` (8 files), 2 PNGs in `figures/`, `LOG.md`.
+
+### 2026-11-27 17:01 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: ISSUE
+- **What:** **Power cut at the lab** during the E4 re-run (started 16:31, `lab/runs/2026-11-27_e4_rerun.log`);
+  PC back up at ~16:55 (uptime 5 min at 17:00). All our processes were gone, GPU 0 MiB, `/dev/shm` empty.
+  Devansh had committed in between (HEAD `c090e66`; the restart fix in `lab/workers.py` / `ftserve/pd_launch.py`
+  and this LOG were still uncommitted).
+- **What survived:** 2 of the 6 E4 runs had finished and are **valid**: `results/lab/2026-11-27_e4_backup_s1.*` and
+  `…_e4_recompute_s1.*`: 188/188 requests ok, 6 interrupted each, decode 1 killed at t = 60.0 s and restarted
+  (reload 26.53 s, worker back at 91.8 / 91.3 s) → **the restart fix works on 1.5B too**. meta.json git
+  `c090e66` (+ the uncommitted fix). The run that was in progress when the power went off wrote nothing.
+- **Resume (17:00):** `SEEDS="2 3" bash ftserve/run_lab.sh e4` (its final `analyze crash` uses all
+  `2026-11-27_e4_*_s?.csv`, so seed 1 is included), then `E2_TAGS="ref recompute retry_prefill backup backup_int8_lw" bash ftserve/run_lab.sh e2`;
+  logs `lab/runs/2026-11-27_{resume2,e4_rerun2,e2}.log`.
+- **Files changed:** `LOG.md`.
