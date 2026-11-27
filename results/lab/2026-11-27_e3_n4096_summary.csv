@@ -1,0 +1,7 @@
+condition,g,prompts,match_mean,match_ci95,vs_recompute_mean,vs_recompute_ci95,exact_share,first_div_median
+backup_fp16,16,30,0.3958,0.123,0.0051,0.1251,0.1333,27.5
+backup_fp16,64,30,0.5422,0.1269,-0.0219,0.1197,0.2333,20
+backup_int8,16,30,0.4045,0.1034,0.0137,0.1084,0.0333,31
+backup_int8,64,30,0.4786,0.1312,-0.0854,0.1198,0.2,18.0
+recompute,16,30,0.3908,0.103,0.0,0.0,0.0667,35.5
+recompute,64,30,0.5641,0.1262,0.0,0.0,0.2,21.5
