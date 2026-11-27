@@ -1,0 +1,2 @@
+label,runs,interrupted,interrupted_ci95,stall_mean_s,stall_mean_s_ci95,stall_max_s,stall_max_s_ci95,detect_mean_s,detect_mean_s_ci95,e2e_hit_mean_s,e2e_hit_mean_s_ci95,slo_share,slo_share_ci95,ok_share,ok_share_ci95,store_peak_mb,store_peak_mb_ci95
+backup_int8,1,1.0,,0.0728,,0.0728,,0.0306,,1.6734,,1.0,,1.0,,66.42,

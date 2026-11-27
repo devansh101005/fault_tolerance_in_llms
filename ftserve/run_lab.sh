@@ -47,7 +47,11 @@ e1() {  # recovery microbenchmark: P + 1 decode, one fresh launch per seed
 e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; every policy, 3 seeds
   L=${D}_e2
   python -m ftserve.pd_launch up --launch $L --gpu $GPU --model "$MODEL" --decodes 2 \
-      --mem-p 0.30 --mem-d 0.30 --max-len 8448 --quant int8
+      --mem-p 0.30 --mem-d 0.30 --max-len 8448 --quant int8 \
+      --extra "--kv-cache-memory-bytes 973758055"
+  # fixed KV size (0.91 GiB = 33,952 tokens each, vLLM's own suggestion for a 0.30 share): with 3
+  # instances on the WSL GPU the 3rd one's memory profiling counted the others' memory as its own
+  # ("Available KV cache memory: -6.91 GiB") and it would not start (LOG 2026-11-27, E0b)
   trap "down $L" EXIT
   COMMON="--rate 1 --duration 120 --lengths 1024,2048,4096,8192 --max-tokens 256"
   configs=(
@@ -66,6 +70,8 @@ e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; ever
   for s in $SEEDS; do
     for c in "${configs[@]}"; do
       tag=${c%%|*}; args=${c#*|}
+      # E2_TAGS="ref recompute ..." runs only those configs (fallback F4 in PLAN.md); unset = all 11
+      if [ -n "${E2_TAGS:-}" ] && [[ " $E2_TAGS " != *" $tag "* ]]; then continue; fi
       kill=""
       if [ "$tag" != ref ]; then kill="--kill-worker 1 --kill-at 60"; fi
       python -m ftserve.pd_loadgen --launch $L --run-id ${D}_e2_${tag}_s$s $args $COMMON $kill --seed $s

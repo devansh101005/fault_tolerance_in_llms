@@ -1,0 +1,10 @@
+prompt,length,g,condition,match_frac,first_div,exact,loaded_tokens,as_expected
+0,1024,16,recompute,0.0208,0,0,0,1
+0,1024,16,backup_fp16,0.4375,21,0,1008,1
+0,1024,16,backup_int8,0.0625,3,0,1008,1
+1,1024,16,recompute,1.0,-1,1,0,1
+1,1024,16,backup_fp16,1.0,-1,1,1008,1
+1,1024,16,backup_int8,1.0,-1,1,1008,1
+2,1024,16,recompute,1.0,-1,1,0,1
+2,1024,16,backup_fp16,1.0,-1,1,1008,1
+2,1024,16,backup_int8,0.0625,1,0,1008,1

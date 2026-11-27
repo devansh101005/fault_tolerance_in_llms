@@ -32,6 +32,13 @@ What we change, and why:
   7. REFUSES TO SAVE A PROMPT THAT IS SPLIT OVER SEVERAL STEPS (chunked prefill): the example would
      write a wrong backup in that case. Launch with --max-num-batched-tokens >= longest prompt.
 
+CHECKED AGAINST THE INSTALLED vLLM 0.31.0 on the lab PC (27 Nov 2026): hooks, indexing,
+_requests_need_load, block_ids[0], resumed_req_ids, request.kv_transfer_params all as above. The
+per-layer hooks are called by the decorator @maybe_transfer_kv_layer
+(vllm/model_executor/layers/attention/kv_transfer_utils.py) on unified_attention_with_output:
+wait_for_layer_load(layer) before each attention layer, save_kv_layer(layer, kv_cache, attn_metadata)
+after it, only while connector metadata is bound.
+
 LIMITS (state them in the report): one GPU per instance (no tensor parallelism); not for MLA
 models; saving is synchronous (adds to prefill time; measured); the emulated link gives each
 request its own B (no sharing between concurrent loads).

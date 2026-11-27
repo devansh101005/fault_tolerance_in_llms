@@ -174,13 +174,20 @@ def cmd_quality(a):
     rows = [x for p in a.csvs for x in read(p)]
     bad = sum(1 for x in rows if x["as_expected"] != "1")
     rows = [x for x in rows if x["as_expected"] == "1"]
+    # Paired with the recompute control of the same prompt and g: greedy decoding flips at near-ties
+    # even WITHOUT a backup (one-pass vs step-by-step rounding; LOG 2026-11-27, diag_quality.py),
+    # so a match of 1.0 is not reachable. vs_recompute ~ 0 means "as good as recomputing".
+    control = {(x["prompt"], x["g"]): float(x["match_frac"]) for x in rows if x["condition"] == "recompute"}
     out = []
     for key in sorted({(x["condition"], int(x["g"])) for x in rows}):
         xs = [x for x in rows if (x["condition"], int(x["g"])) == key]
         m, ci = mean_ci([float(x["match_frac"]) for x in xs])
+        d, dci = mean_ci([float(x["match_frac"]) - control[(x["prompt"], x["g"])] for x in xs
+                          if (x["prompt"], x["g"]) in control])
         divs = [int(x["first_div"]) for x in xs if int(x["first_div"]) >= 0]
         out.append({"condition": key[0], "g": key[1], "prompts": len(xs), "match_mean": r(m, 4),
-                    "match_ci95": r(ci, 4), "exact_share": r(statistics.fmean(int(x["exact"]) for x in xs), 4),
+                    "match_ci95": r(ci, 4), "vs_recompute_mean": r(d, 4), "vs_recompute_ci95": r(dci, 4),
+                    "exact_share": r(statistics.fmean(int(x["exact"]) for x in xs), 4),
                     "first_div_median": statistics.median(divs) if divs else None})
     print(f"{bad} rows dropped (as_expected = 0)")
     write(out_path(a.csvs[0], a.tag, "summary"), out)

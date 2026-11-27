@@ -995,3 +995,145 @@ planning chats, so their times are approximate.
   tokens while computing the rest (vLLM's connector can only load a prefix), not Cake's order.
   PLAN.md rewritten.
 - **Next:** Devansh commits + pushes; asks the advisor for the new dates (G0); lab Day 1 = E0.
+
+### 2026-11-27 15:20 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** `docs/LAB_PROMPT_PHASE1.md` "Before anything" checks, connector vs INSTALLED vLLM
+  0.31.0, and step **E0** only (smoke test, 0.5B, P + 2 D). Devansh pulled `28553ec` first.
+- **Command(s):** `hostname`; `nvidia-smi`; `df -h /dev/shm`; `python -c "import vllm"`;
+  `python -m unittest discover -s tests -t . -v`; download of `data/pg1342.txt` (see Issue 1);
+  `bash ftserve/run_lab.sh e0` (run with nohup, output `lab/runs/2026-11-27_e0.log`, 15:05–15:08).
+  Versions (meta.json): git `28553ec`, Python 3.12.15, vLLM 0.31.0, torch 2.13.0, driver 596.71, RTX A4000.
+- **Result:**
+  - Checks: CSELAB11-36; GPU free (0 MiB, no processes); `/dev/shm` 7.8 GB free; vLLM 0.31.0;
+    **15/15 unit tests OK**.
+  - **Connector vs installed vLLM: all assumptions hold** (`example_connector.py` hooks and
+    `kv_layer[slot // block_size, :, slot % block_size]` indexing, `_requests_need_load`,
+    `scheduled_new_reqs[*].block_ids[0]`, `scheduled_cached_reqs.resumed_req_ids`/`new_block_ids`,
+    `NewRequestData.num_computed_tokens`, base `request_finished` / `has_connector_metadata` /
+    `requires_piecewise_for_cudagraph`, `is_kv_producer`/`is_kv_consumer` properties,
+    `request.kv_transfer_params` ← request body via `sampling_params.extra_args`; serve flags
+    `--no-enable-prefix-caching`, `--max-num-batched-tokens`, `--block-size` exist).
+    **One difference from the prompt file:** there are no functions `wait_for_kv_layer_from_connector` /
+    `maybe_save_kv_layer_to_connector`; the hooks are called by the decorator `@maybe_transfer_kv_layer`
+    (`vllm/model_executor/layers/attention/kv_transfer_utils.py`) on `unified_attention_with_output`
+    (wait_for_layer_load before, save_kv_layer after each attention layer). Same behaviour → **no code
+    change**; only a docstring note added to `ftserve/backup_connector.py` (unit tests re-run: 15/15 OK
+    not needed for a comment-only change; not re-run).
+  - Launch: P ready 53.1 s, D1 29.0 s, D2 29.0 s; 12,443 MiB in use; vLLM switched to PIECEWISE CUDA
+    graphs because of our `requires_piecewise_for_cudagraph`. KV capacity: P 225,872 tokens, D 236,160 each.
+  - **Bench (pass):** `results/lab/2026-11-27_e0_bench.csv`, 48 rows, **0 with as_expected = 0**
+    (20 layer-by-layer rows included → layer-by-layer loads worked, G3 looks fine on 0.5B).
+    Single prompt-pairs, tiny sizes (smoke only, not results): n = 2048, g = 8: recompute 45.98 ms,
+    backup_fp16 18.16 ms (2.53×), backup_int8 38.18 ms (1.20×), handoff 25.66 ms, prefill 78.45 ms
+    (`..._e0_bench_summary.csv`).
+  - **Crash run (pass):** `..._e0_crash.csv`: 38/38 requests ok, **1 interrupted**, stall 0.0728 s,
+    detect 0.0306 s, SLO share 1.0, store peak 66.42 MB (`..._e0_crash_summary.csv`).
+  - **Quality (FAILS the written pass condition):** `..._e0_quality.csv`, n = 1024, g = 16, 3 prompts,
+    0 rows NOT as expected (every restore loaded 1,008 tokens). match_frac (first divergence):
+    prompt 0: recompute 0.0208 (0), **backup_fp16 0.4375 (21)**, backup_int8 0.0625 (3);
+    prompt 1: all 1.0; prompt 2: recompute 1.0, backup_fp16 1.0, backup_int8 0.0625 (1).
+    → backup_fp16 mean 0.81, not ≈ 1.0. **Not yet explained.** Observation: on prompt 0 even the
+    recompute control (no backup at all) diverges at the first token, so a numerical near-tie
+    (one-pass prefill vs step-by-step decode rounding, greedy argmax flips) is the leading hypothesis
+    `[UNVERIFIED]`. Also noted: requests do not override the model's `generation_config.json`
+    `repetition_penalty 1.1` (temperature 0 is set). 8-bit error (`..._e0_quality_kverr.csv`, 72 layer
+    rows): rel. L2 mean 0.0075, range 0.0058–0.0108.
+  - D2's log has an `EngineDeadError` at 15:08:03: it is from our own `down` (SIGTERM → abort), after the
+    run finished — not a runtime failure. GPU 0 MiB after `down`; store `/dev/shm/csd493_kv` emptied.
+- **Issue 1:** `www.gutenberg.org` returned HTTP 503 "Temporarily Down for Maintenance" (wget exit 8,
+  left an empty file). Downloaded the same path from the PGLAF host instead:
+  `curl -L --fail -o data/pg1342.txt https://gutenberg.pglaf.org/cache/epub/1342/pg1342.txt`
+  (772,386 bytes, UTF-8 "Pride and Prejudice", sha256 `3f6bb9d6…bcaf9d75`; `data/` is git-ignored).
+- **Files changed:** `ftserve/backup_connector.py` (docstring only), `LOG.md`;
+  new `results/lab/2026-11-27_e0_{bench,quality,crash}*` (csv/json/jsonl, 12 files).
+- **Decision/Change:** none. **G1 not passed as written** (quality); bench + crash parts pass.
+- **Next:** Devansh decides: diagnose the quality mismatch (e.g. top-2 logprob margin at the first
+  divergence, more prompts, `repetition_penalty 1.0`) before E0b/E1.
+
+### 2026-11-27 15:15 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: CORRECTION
+- **What:** Corrects the entry above headed "2026-11-27 15:20 … type: RESULT": (1) it was written at
+  15:10, not 15:20; (2) it said the unit tests were not re-run after the docstring change to
+  `ftserve/backup_connector.py`. They have now been re-run: `python -m unittest discover -s tests -t .`
+  → **15 tests OK** (43.6 s).
+- **Files changed:** `LOG.md`
+
+### 2026-11-27 15:35 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** Diagnosis of the E0 quality mismatch (entry "2026-11-27 15:20 … RESULT"), asked by
+  Devansh. (1) Code check: vLLM 0.31.0's V2-runner repetition penalty
+  (`vllm/v1/worker/gpu/sample/penalties.py`) applies to tokens in the prompt OR the output, so moving
+  the g tokens into the prompt does not change it → not the cause. (2) New `ftserve/diag_quality.py`
+  (greedy, top-2 processed logprobs per position) on 0.5B, P + 1 D, conditions ref / ref_again
+  (identical path) / recompute / backup_fp16.
+- **Command(s):** `python -m ftserve.pd_launch up --launch 2026-11-27_e0diag --gpu 0 --model Qwen/Qwen2.5-0.5B-Instruct --decodes 1 --mem-p 0.30 --mem-d 0.30 --max-len 4352 --quant none --extra "--logprobs-mode processed_logprobs"`;
+  `python -m ftserve.diag_quality --launch 2026-11-27_e0diag --run-id 2026-11-27_e0diag --text-file data/pg1342.txt --length 1024 --prompts 10 --max-tokens 64 --g 16`;
+  `python -m ftserve.pd_launch down --launch 2026-11-27_e0diag`. Git `28553ec` + uncommitted
+  `ftserve/diag_quality.py`; versions as in the E0 entry.
+- **Result:** `results/lab/2026-11-27_e0diag.csv` (+ .meta.json). All 40 loads as planned (hand-off and
+  backup_fp16: 1,008 tokens, `ok = true`; recompute: 0).
+  - ref_again: **0/10 diverged**, max top-1 logprob difference 0.0000 → the path is exactly repeatable.
+  - recompute (no backup): 5/10 diverged, mean match 0.640; backup_fp16: 6/10 diverged, mean match
+    0.662; mostly at the SAME positions (prompts 3, 4, 5, 7). Max top-1 logprob difference before the
+    divergence: 0.1403 (recompute), 0.1237 (backup_fp16).
+  - **Every divergence (11/11) is at a near-tie and the new token is the reference's 2nd choice**:
+    top-1 − top-2 gap at the divergence 0.0, 0.0, 0.028, 0.040, 0.125 (recompute) and 0.051, 0.0,
+    0.028, 0.040, 0.125, 0.114 (backup_fp16), vs a median gap of 0.44–1.42 per reference.
+  - **Conclusion:** the mismatch is greedy decoding flipping at near-ties because the g tokens are
+    computed in one pass (prefill kernel) instead of step by step (decode kernel); it happens equally
+    without any backup. **Not a connector bug.** "backup_fp16 match ≈ 1.0" cannot be met even by
+    recompute; the meaningful check is **backup_fp16 ≈ recompute (the control)**, which holds here.
+- **Decision/Change:** G1 judged **passed** on this evidence (bench + crash pass; fp16 restore no worse
+  than recompute) — Devansh to confirm, and the E3 analysis / report should compare every condition to
+  the recompute control, not to 1.0. `PLAN.md` G1 wording not changed by Claude (laptop task).
+- **Files changed:** new `ftserve/diag_quality.py`, `LOG.md`, new `results/lab/2026-11-27_e0diag.{csv,meta.json}`.
+- **Next:** E0b (1.5B, P + 2 D at 0.30, `--max-len 8448`): do all 3 instances start? (G2)
+
+### 2026-11-27 15:23 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** Step **E0b** (G2: do P + 2 D of Qwen2.5-1.5B fit at 0.30 each, `--max-len 8448`?) and a
+  1-minute bench on that setup (G3). Also **corrects** the entry headed "2026-11-27 15:35 … RESULT"
+  (diagnosis): it was written at 15:17, not 15:35.
+- **Command(s):** (1) `python -m ftserve.pd_launch up --launch 2026-11-27_e0b --gpu 0 --model Qwen/Qwen2.5-1.5B-Instruct --decodes 2 --mem-p 0.30 --mem-d 0.30 --max-len 8448 --quant int8`
+  → `down`; (2) same with `--launch 2026-11-27_e0b2 … --extra "--kv-cache-memory-bytes 973758055"`;
+  `python -m ftserve.bench_recovery run --launch 2026-11-27_e0b2 --run-id 2026-11-27_e0b2_bench --lengths 512,2048 --gs 8 --prompts 2 --warmup 1 --gbps 0,10 --split-gbps 1 --split-fracs 0.5`;
+  `python -m ftserve.pd_launch down --launch 2026-11-27_e0b2`. Git `28553ec` + uncommitted changes.
+- **Result:**
+  - (1) P (51.6 s) and D1 (29.0 s) started with 1.1 GiB KV = 41,056 tokens each; **D2 failed**:
+    "Available KV cache memory: **-6.91 GiB**" → "No available memory for the cache blocks"
+    (`lab/runs/2026-11-27_e0b_decode2.out`). Cause (from `vllm/v1/worker/gpu_worker.py`): vLLM takes
+    "memory used by me" as the drop in the device's free memory during its own profiling and assumes
+    other processes do not change; with 3 instances on the WSL GPU the 3rd counted the others'
+    memory as its own. Why WSL reports it this way is `[UNVERIFIED]` (WDDM memory accounting?).
+  - (2) **Fix: fixed KV size `--kv-cache-memory-bytes 973758055`** (0.91 GiB; the value vLLM's own log
+    suggested to fit a 0.30 share). **All 3 instances started** (P 29.5 s, D1 26.0 s, D2 26.0 s), KV
+    cache **33,952 tokens each** (4.02 × 8,448), 13,155 MiB in use → **G2 passes** (no F2 needed).
+  - Bench `results/lab/2026-11-27_e0b2_bench.csv`: **48 rows, 0 NOT as expected**, 20 layer-by-layer
+    rows; store `_loads.jsonl`: 42 loads `ok: true`, 0 `ok: false`; no "NOT backed up" warnings →
+    **G3 passes** on 1.5B. Smoke numbers (1 prompt pair, not results): n = 2048, g = 8: recompute
+    133.6 ms, backup_fp16 31.3 ms, backup_int8 74.8 ms (medians printed by the script).
+- **Files changed:** `ftserve/run_lab.sh` (e2 launch: `--extra "--kv-cache-memory-bytes 973758055"`
+  + comment why), `LOG.md`; new `results/lab/2026-11-27_e0b2_bench.{csv,meta.json}`.
+- **Decision/Change:** E2 uses the fixed KV size (33,952 tokens per instance instead of profiled
+  ~41,000). E1/E3/E4 (2 instances at 0.42) unchanged.
+- **Next:** E1 (`bash ftserve/run_lab.sh e1`, 3 seeds, ~3–4 h), started at once as Devansh asked.
+
+### 2026-11-27 15:46 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: CODE
+- **What:** While E1 runs (started 15:24, `lab/runs/2026-11-27_e1.log`), work without the GPU, as
+  Devansh asked (short on time): (1) the E3 analysis compares every condition with the recompute
+  control; (2) E2 can run a subset of configs; (3) E3 → E4 → E2 (reduced) are chained to start
+  automatically after E1. Devansh agreed to the reduced E2 ("if option 1 does not harm then do it").
+- **Changes:**
+  - `ftserve/analyze.py` `quality`: new columns `vs_recompute_mean` / `vs_recompute_ci95` = mean ± 95 % CI
+    of (match − match of recompute) for the same prompt and g. Reason: greedy decoding diverges at
+    near-ties even without a backup (diagnosis entry, written 15:17), so 1.0 is not reachable; ≈ 0
+    means "as good as recomputing". Tested on a copy of `2026-11-27_e0_quality.csv` in the scratchpad.
+  - `ftserve/run_lab.sh` `e2`: optional `E2_TAGS="..."` runs only those configs (unset = all 11).
+  - New `ftserve/chain_after_e1.sh`: waits for `run_lab.sh e1` to exit, requires
+    `results/lab/*_e1_summary.csv`, checks GPU 0 is free (≤ 1000 MiB, no processes) before each step,
+    then runs e3, e4, e2 with `E2_TAGS="ref recompute retry_prefill backup backup_int8_lw"` (fallback
+    F4: 5 of 11 configs × 3 seeds); stops at the first failure. Logs: `lab/runs/<date>_{e3,e4,e2}.log`.
+  - Unit tests re-run (`nice -n 19`, ports 18110–18160, no clash with E1's 8100/8101): 15 OK.
+- **Command(s):** `nohup bash ftserve/chain_after_e1.sh > lab/runs/2026-11-27_chain.log 2>&1 &` (15:44, waiting).
+- **Decision/Change:** E2 reduced to F4 (5 configs). Dropped under load: retry_prefill/backup at
+  emulated 10 Gbit/s, backup_int8_lw at 10/1 Gbit/s, split at 1 Gbit/s — link speed and split are still
+  measured without load in E1. PLAN.md not edited by Claude (laptop task).
+- **Files changed:** `ftserve/analyze.py`, `ftserve/run_lab.sh`, new `ftserve/chain_after_e1.sh`, `LOG.md`.
+- **Next:** E1 finishes (~3–4 h after 15:24 [estimate]) → chain runs E3, E4, E2 (~1.5 h [estimate]).

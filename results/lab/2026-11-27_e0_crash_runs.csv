@@ -1,0 +1,2 @@
+run,label,seed,requests,ok_share,interrupted,failed,stall_mean_s,stall_max_s,detect_mean_s,e2e_hit_mean_s,slo_share,store_peak_mb
+2026-11-27_e0_crash,backup_int8,1,38,1.0,1,0,0.0728,0.0728,0.0306,1.6734,1.0,66.42
