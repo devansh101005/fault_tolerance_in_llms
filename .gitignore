@@ -88,3 +88,9 @@ CLAUDE.local.md
 .~lock.*#
 scratch/
 tmp/
+
+# personal data: signature images and the signed submission copies (20 Oct 2026)
+reports/private/
+reports/submit/
+# Blackboard instructions folder (contains another student's sample report)
+Instructions/

@@ -8,19 +8,29 @@ project is, where things live, and the rules you must follow. Devansh reads it t
 ## 1. Project in one paragraph
 
 **CSD493 Project-1 (6 credits), B.Tech CSE, Shiv Nadar University, Monsoon 2026.**
-Student: Devansh Pandey (2310110461). Advisor: Dr. Archit Somani.
+Team: Devansh Pandey (2310110461), Anamika Pal (2310110037), Abhinav Bachchas (2310110383).
+Advisor: Dr. Archit Somani.
 Topic: **fault tolerance in distributed LLM serving.** When a GPU worker that serves
 an LLM crashes, the KV cache of every in-progress request on it is lost and those
-requests restart from scratch. The most recent system, **LUMEN** (arXiv 2606.17787,
-June 2026, CUHK), backs each request's KV cache up on another worker. We found gaps
-in LUMEN: (1) its backup placement avoids only the *same worker*, not the *same
-machine*; (2) it keeps only one backup per request; (3) it does not cover *split
-prefill/decode serving*. Our project: **machine-aware, load-balanced KV backup
-placement, and fault tolerance for split prefill/decode serving using the
-prefill-to-decode hand-off as a free backup.** Direction approved by the advisor
-on 2026-10-02 (email: "Yes, go ahead and proceed with this"). The advisor wants to
-see **initial results on Mon 12 Oct 2026, 10:30 AM** before full commitment.
+requests restart from scratch.
+**Base paper (since 12 Oct, D-10): DistServe (OSDI 2024)**, which splits prefill and
+decode onto different instances and, in its §4.3, leaves fault tolerance as future
+work ("a fault in a single decoding instance … could potentially cripple the entire
+service"). Our project: **fault tolerance for prefill/decode-disaggregated serving
+across machines** — keep the prefill-side KV copy as a backup after the hand-off;
+on a decode failure restore it instead of recomputing; machine-aware backup placement
+as a supporting piece. **Novelty add-on (D-11, 20 Oct):** backups compressed to 8 bits,
+restore by loading part of the KV while recomputing the rest, and a measurement of
+whether a decode crash spreads to prefill. Plan, fallbacks, hardware: `PLAN.md`. Related work: GhostServe and RaidServe (MLSys '26, single node),
+Mooncake (FAST '25). **LUMEN (arXiv) was rejected by the advisor on 12 Oct** as a
+non-peer-reviewed paper with unjustified setup; it is related work only, labelled
+"preprint". Any file that still treats LUMEN as the base paper is outdated.
+DistServe as base is **our decision, not yet approved by the advisor**; he is unhappy
+with progress, so the direction must be proven through work.
+**Paper rule:** see `docs/HANDOFF_2026-10-20.md` §4 (top systems venue, explainable setup).
 
+Latest state: `docs/HANDOFF_2026-10-20.md`. DistServe: `docs/DISTSERVE_NOTES.md`.
+Gap check: `docs/GAP_CHECK.md`. Lab hardware: `docs/LAB_HARDWARE.md`.
 Full history and reasoning: `docs/PROJECT_CONTEXT.md`.
 Technical notes on LUMEN and the gaps: `docs/LUMEN_NOTES.md`.
 Plan, milestones, fallbacks: `PLAN.md`.
@@ -142,8 +152,10 @@ docs/
   OPEN_QUESTIONS.md     things still to confirm or ask
   LAB_SETUP.md          how to check the lab hardware and run vLLM
   meetings/             notes from each advisor meeting
-sim/                    simulation code (runs on laptop, no GPU)
-lab/                    lab experiment scripts (need GPUs)
+sim/                    simulation code (runs on laptop, no GPU); recovery_sim.py = timing model + cluster sim
+lab/                    lab experiment scripts (need GPUs); workers.py = safe launcher (own PIDs only)
+ftserve/                Phase-1 prototype (D-12): vLLM backup connector, recovery manager, E0-E4 scripts
+tests/                  laptop tests (python -m unittest discover -s tests -t .), fake servers, no GPU
 results/sim  results/lab   raw outputs (CSV/JSON)
 figures/                generated plots
 slides/  reports/       presentation and report drafts
@@ -155,8 +167,9 @@ slides/  reports/       presentation and report drafts
 
 | Date | Event |
 |---|---|
-| Mon 12 Oct 2026, 10:30 AM | Review with advisor: show initial results (mid-sem presentation, postponed from 7 Oct) |
-| Wed 14 Oct 2026 | Mid-term report due (Blackboard) |
+| Mon 12 Oct 2026, 10:30 AM | Review with advisor (done; went badly, LUMEN rejected) |
+| ~Wed 21 Oct 2026 [UNVERIFIED exact date] | Mid-term report due (Blackboard); extended from 14 Oct by the advisor on 19 Oct |
+| (CSD438) | Advisor said on 19 Oct: Devansh must also do the CSD438 course project (exemption withdrawn) |
 | Sat 28 Nov 2026 | Final report due (Blackboard) |
 | Mon 30 Nov 2026 | Supervisor end-term evaluation |
 | 1–3 Dec 2026 | Panel evaluation (40% of grade) |

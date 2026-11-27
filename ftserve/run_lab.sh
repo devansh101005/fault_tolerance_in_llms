@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# run_lab.sh -- the Phase-1 lab experiments, one function per experiment.
+# Run from the repo root inside WSL, in tmux (long runs):
+#     source ~/venvs/csd493/bin/activate
+#     bash ftserve/run_lab.sh e0            # smoke test: MUST pass before anything else
+#     bash ftserve/run_lab.sh e1 | e2 | e3 | e4
+# Each function: launch our instances -> run -> stop them (only our own PIDs) -> print nvidia-smi.
+# Results go to results/lab/<date>_<tag>*; nothing is overwritten (scripts refuse).
+# GPU memory shares are for the RTX A4000 16 GB; if a launch fails with "not enough memory",
+# lower --max-len or use the 0.5B model, and write the change in LOG.md.
+set -euo pipefail
+
+D=$(date +%F)
+GPU=${GPU:-0}                                  # the GPU allotted to Devansh
+MODEL=${MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+SEEDS=${SEEDS:-"1 2 3"}
+export CUDA_VISIBLE_DEVICES=$GPU               # belt and braces: pd_launch also pins the GPU
+
+down() { python -m ftserve.pd_launch down --launch "$1" || true; nvidia-smi --query-gpu=index,memory.used --format=csv; }
+
+e0() {  # smoke test on the 0.5B model: the connector saves, loads, restores; outputs agree
+  L=${D}_e0
+  python -m ftserve.pd_launch up --launch $L --gpu $GPU --model Qwen/Qwen2.5-0.5B-Instruct \
+      --decodes 2 --mem-p 0.25 --mem-d 0.25 --max-len 4352 --quant int8
+  trap "down $L" EXIT
+  python -m ftserve.bench_recovery run --launch $L --run-id ${D}_e0_bench --lengths 512,2048 \
+      --gs 8 --prompts 2 --warmup 1 --gbps 0,10 --split-gbps 1 --split-fracs 0.5
+  python -m ftserve.quality run --launch $L --run-id ${D}_e0_quality --text-file data/pg1342.txt \
+      --length 1024 --prompts 3 --max-tokens 64 --gs 16
+  python -m ftserve.pd_loadgen --launch $L --run-id ${D}_e0_crash --policy backup --int8 \
+      --rate 1 --duration 30 --lengths 512,2048 --max-tokens 128 --kill-worker 1 --kill-at 15 --seed 1
+  python -m ftserve.analyze bench results/lab/${D}_e0_bench.csv --tag ${D}_e0_bench
+  python -m ftserve.analyze crash results/lab/${D}_e0_crash.csv --tag ${D}_e0_crash
+}
+
+e1() {  # recovery microbenchmark: P + 1 decode, one fresh launch per seed
+  for s in $SEEDS; do
+    L=${D}_e1_s$s
+    python -m ftserve.pd_launch up --launch $L --gpu $GPU --model "$MODEL" --decodes 1 \
+        --mem-p 0.42 --mem-d 0.42 --max-len 17408 --quant int8
+    python -m ftserve.bench_recovery run --launch $L --run-id ${D}_e1_s$s --seed $s || { down $L; exit 1; }
+    down $L
+  done
+  python -m ftserve.analyze bench results/lab/${D}_e1_s*.csv --tag ${D}_e1
+}
+
+e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; every policy, 3 seeds
+  L=${D}_e2
+  python -m ftserve.pd_launch up --launch $L --gpu $GPU --model "$MODEL" --decodes 2 \
+      --mem-p 0.30 --mem-d 0.30 --max-len 8448 --quant int8
+  trap "down $L" EXIT
+  COMMON="--rate 1 --duration 120 --lengths 1024,2048,4096,8192 --max-tokens 256"
+  configs=(
+    "ref|--policy backup"                                         # no crash: reference tokens
+    "restart|--policy restart"
+    "recompute|--policy recompute"
+    "retry_prefill|--policy retry_prefill"
+    "backup|--policy backup"
+    "backup_int8_lw|--policy backup --int8 --layerwise"
+    "retry_prefill_10g|--policy retry_prefill --emu-gbps 10"
+    "backup_10g|--policy backup --emu-gbps 10"
+    "backup_int8_lw_10g|--policy backup --int8 --layerwise --emu-gbps 10"
+    "backup_int8_lw_1g|--policy backup --int8 --layerwise --emu-gbps 1"
+    "split_1g|--policy backup --int8 --layerwise --emu-gbps 1 --max-load-frac 0.5"
+  )
+  for s in $SEEDS; do
+    for c in "${configs[@]}"; do
+      tag=${c%%|*}; args=${c#*|}
+      kill=""
+      if [ "$tag" != ref ]; then kill="--kill-worker 1 --kill-at 60"; fi
+      python -m ftserve.pd_loadgen --launch $L --run-id ${D}_e2_${tag}_s$s $args $COMMON $kill --seed $s
+      if [ "$tag" != ref ]; then python lab/workers.py restart --launch $L --worker 1; fi
+    done
+  done
+  python -m ftserve.analyze crash results/lab/${D}_e2_*_s?.csv --tag ${D}_e2
+  for s in $SEEDS; do   # do restored requests produce the same tokens as the no-crash run?
+    for c in backup backup_int8_lw recompute retry_prefill; do
+      python -m ftserve.analyze compare results/lab/${D}_e2_ref_s$s.tokens.jsonl \
+          results/lab/${D}_e2_${c}_s$s.tokens.jsonl --csv results/lab/${D}_e2_${c}_s$s.csv
+    done
+  done
+}
+
+e3() {  # does an 8-bit backup change the output? real text, greedy decoding
+  L=${D}_e3
+  python -m ftserve.pd_launch up --launch $L --gpu $GPU --model "$MODEL" --decodes 1 \
+      --mem-p 0.42 --mem-d 0.42 --max-len 8448 --quant int8
+  trap "down $L" EXIT
+  for n in 1024 4096; do
+    python -m ftserve.quality run --launch $L --run-id ${D}_e3_n$n --text-file data/pg1342.txt \
+        --length $n --prompts 30 --max-tokens 128 --gs 16,64
+    python -m ftserve.analyze quality results/lab/${D}_e3_n$n.csv --tag ${D}_e3_n$n
+  done
+}
+
+e4() {  # fault propagation: ONE decode instance, killed and cold-restarted; watch the prefill side
+  L=${D}_e4
+  python -m ftserve.pd_launch up --launch $L --gpu $GPU --model "$MODEL" --decodes 1 \
+      --mem-p 0.42 --mem-d 0.42 --max-len 8448 --quant int8
+  trap "down $L" EXIT
+  grep -h "KV cache size\|Maximum concurrency" lab/runs/${L}_prefill0.out || true  # P's KV capacity
+  for s in $SEEDS; do
+    for p in backup recompute; do
+      python -m ftserve.pd_loadgen --launch $L --run-id ${D}_e4_${p}_s$s --policy $p --rate 1 \
+          --duration 180 --lengths 1024,2048,4096 --max-tokens 256 --kill-worker 1 --kill-at 60 \
+          --restart-after 5 --seed $s
+    done
+  done
+  python -m ftserve.analyze crash results/lab/${D}_e4_*_s?.csv --tag ${D}_e4
+}
+
+"$@"

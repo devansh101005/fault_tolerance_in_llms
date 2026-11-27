@@ -57,11 +57,18 @@ def save(state):
 
 # ---------- starting and checking ----------
 
+def mock_script(state):
+    return state.get("mock_script") or os.path.join("lab", "mock_vllm.py")
+
+
 def command(state, w):
+    # Per-worker settings (w["gpu_mem"], w["extra"]) are used by ftserve/pd_launch.py, where the
+    # prefill and decode instances need different flags. Plain launches leave them unset.
     if state["mock"]:
-        return [sys.executable, os.path.join("lab", "mock_vllm.py"), "--port", str(w["port"])]
+        return [sys.executable, mock_script(state), "--port", str(w["port"])] + w.get("mock_extra", [])
     return (["vllm", "serve", state["model"], "--port", str(w["port"]),
-             "--gpu-memory-utilization", str(state["gpu_mem"])] + state["extra"])
+             "--gpu-memory-utilization", str(w.get("gpu_mem", state["gpu_mem"]))]
+            + state["extra"] + w.get("extra", []))
 
 
 def start(state, w):
@@ -120,7 +127,7 @@ def is_ours(state, w):
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
                              capture_output=True, text=True).stdout
         return f'"{pid}"' in out and "python" in out.lower()
-    marker = "mock_vllm.py" if state["mock"] else "vllm"
+    marker = os.path.basename(mock_script(state)) if state["mock"] else "vllm"
     try:
         with open(f"/proc/{pid}/cmdline", "rb") as fh:
             cmdline = fh.read().decode(errors="replace")

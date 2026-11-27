@@ -818,3 +818,180 @@ planning chats, so their times are approximate.
 - **Next:** Devansh asks Kalu sir the questions in `docs/LAB_HARDWARE.md` §8.4; decide whether to
   install NIXL for a same-PC prefill/decode test; when a 2nd PC is allotted: `hw_probe.sh` on it and
   `net_bench.py` between the PCs.
+
+### 2026-10-12 13:00 | machine: laptop | by: Devansh | type: MEETING
+*(Back-filled on 2026-10-20 from `docs/HANDOFF_2026-10-20.md`.)*
+- **What:** Mid-review with the advisor. Criticised: weak basics; LUMEN (unreviewed arXiv preprint,
+  unjustified 8-GPU setup). A PhD student (Srajal Tiwari) agreed LUMEN should be replaced. Asked
+  fundamentals: K/V/token, replicas, why 16K tokens, why multiple servers, P/D split vs colocated,
+  heterogeneous GPUs, slow server (list in the handoff §2).
+- **Decision/Change:** change the base paper (recorded as D-10, not D-08, since D-08/D-09 exist).
+- **Next:** DistServe deep prep; verify remaining venue lists.
+
+### 2026-10-12 14:30 | machine: claude.ai chat | by: Claude | type: CORRECTION
+*(Back-filled on 2026-10-20 from `docs/HANDOFF_2026-10-20.md`; overlaps the 20:00 and 21:00 entries.)*
+- **What:** Venue/gap verification in a claude.ai chat: DistServe OSDI '24 §4.3 leaves FT as future
+  work; GhostServe & RaidServe (MLSys '26 orals) single-node only; Mooncake FAST '25 no node-level
+  FT; vLLM/llm-d: `fail` or `recompute` only.
+- **Correction:** FailSafe (arXiv 2511.14116) = **RaidServe (MLSys 2026)**. Corrects slide 6 of the
+  10 Oct deck, which cited "FailSafe, MLSys 2026".
+
+### 2026-10-19 16:45 | machine: — | by: Devansh | type: MEETING
+*(Recorded on 2026-10-20 from what Devansh told Claude.)*
+- **What:** Advisor called Devansh to his office after Devansh's 19 Oct email asking whether the
+  CSD438 (Distributed Systems) course-project exemption still stands.
+- **Result:** (a) CSD438: exemption withdrawn — Devansh must do the CSD438 course project too.
+  (b) Mid-term report (was due 14 Oct, not submitted): submit **before ~21 Oct** (exact date
+  [UNVERIFIED]). (c) The new base paper (DistServe) was **not** discussed or approved; the advisor
+  is unhappy with performance so far, so the direction has to be proven through work.
+- **Decision/Change:** deadline for the mid-term report moved to ~21 Oct (CLAUDE.md §7 updated).
+  D-10 marked "not yet approved by the advisor".
+- **Next:** mid-term report on DistServe; fundamentals sheet.
+
+### 2026-10-20 00:15 | machine: laptop | by: Claude | type: DECISION
+- **What:** Applied the claude.ai handoff to the repo. Saved it as `docs/HANDOFF_2026-10-20.md` with
+  the §11 outcomes filled in and a note on where the repo is ahead of it (WSL2 done, 3-member team,
+  D-10 not D-08, DistServe code checked, 1 Gbps lab network). Added D-10 (DistServe as base; LUMEN
+  → related work) and marked D-05 superseded. Rewrote CLAUDE.md §1 around DistServe and updated
+  §7 dates. Back-filled the 12 Oct MEETING and CORRECTION entries above and the 19 Oct MEETING.
+- **Files changed:** `docs/HANDOFF_2026-10-20.md` (new), `docs/DECISIONS.md`, `CLAUDE.md`, `LOG.md`
+- **Decision/Change:** D-10 (see `docs/DECISIONS.md`). PLAN.md, `docs/RELATED_WORK.md`,
+  `docs/LUMEN_NOTES.md` still describe LUMEN as base → to update.
+- **Next:** mid-term report (due ~21 Oct) on DistServe — Devansh to confirm.
+
+### 2026-10-20 00:30 | machine: laptop | by: Claude | type: DECISION
+- **What:** (1) Web search for a novelty add-on that fits small GPUs (asked by a PhD researcher) and
+  for fallbacks. (2) Updated all planning docs for the DistServe direction.
+- **Command(s):** web searches + reading abstracts/sections: CacheGen (SIGCOMM '24), Cake (ICML '25),
+  HCache (EuroSys '25, §6–7), Concordia, Bounded-State Restoration, SpectrumKV, SplitZip (preprints);
+  vLLM disaggregated-serving guide, `example_connector.py` source, PR #12723, issue #60425;
+  arXiv abs pages of Mooncake (2407.00079) and FailSafe (2511.14116, no venue in comments).
+- **Result:**
+  - No work found that compresses fault-tolerance KV backups or uses load + recompute to recover
+    from failures in P/D serving (claim as "not found in our search"). Details: `docs/GAP_CHECK.md`
+    (check of 20 Oct).
+  - HCache rejected: MHA models only (its §7); Qwen's GQA makes hidden states 3× larger than KV.
+  - SpectrumKV (preprint) reports Qwen2.5-7B fails with INT4 KV → start with 8-bit.
+  - vLLM `ExampleConnector` (safetensors files in `shared_storage_path`, no NIXL) = fallback F1.
+  - Estimates only (from measured 469.8 MB, 2.18 s; not measured): 8-bit over 1 Gbps ~1.88 s,
+    8-bit + load/recompute ~1.0 s vs 2.18 s recompute.
+- **Files changed:** `PLAN.md` (rewritten: state on 20 Oct, levels, decision points P1–P5, fallbacks
+  F1–F3, week-by-week to 3 Dec, hardware, team split, risks), `docs/DECISIONS.md` (D-11),
+  `docs/GAP_CHECK.md`, `docs/RELATED_WORK.md` (rewritten around DistServe, links added, preprints
+  labelled), `docs/OPEN_QUESTIONS.md`, `docs/LUMEN_NOTES.md` (outdated banner), `docs/PROJECT_CONTEXT.md`
+  (banner + §9), `README.md`, `CLAUDE.md` §1, `LOG.md`.
+- **Decision/Change:** D-11 (compressed backups + load/recompute restore + fault-propagation
+  measurement). Old plan levels L1–L3 and decision points D0–D4 replaced by PLAN.md §2–§3.
+- **Next:** write the mid-term report (due ~21 Oct) on DistServe.
+
+### 2026-10-20 00:50 | machine: laptop | by: Claude | type: CODE
+- **What:** Mid-term report (due ~21 Oct) built in the Blackboard format (`Instructions/Report
+  Format_midterm.docx` + sample PDF): front page, declaration for all 3 members, abstract, chapters
+  1–8 (Introduction, Related Work, Proposed Approach incl. D-11, Setup, Initial Results, Plan,
+  Limitations, Conclusion), 24 IEEE references in order of first citation, page numbers bottom
+  centre, equations/figures/tables numbered chapter-wise. File name per Blackboard convention.
+  Every results number is read from `results/` by the build script.
+- **Command(s):** `python reports/make_report_figures.py`; `PYTHONIOENCODING=utf-8 python
+  reports/build_midterm_report.py`; PDF via Word COM (`Documents.Open` → `SaveAs2(...,17)`).
+  Laptop, Python 3.13.14, python-docx 1.2.0, matplotlib; repo at `c745d49` + uncommitted changes.
+- **Result:** `reports/FTLLMServing_Archit.docx` and `.pdf` (19 pages). New figures (scripted):
+  `figures/2026-10-20_design_pd_backup.png` (design diagram) and
+  `figures/2026-10-20_network_breakeven.png` (CALCULATED network times from measured 469.8 MB and
+  2,179 ms; break-even 1.72 Gbps for 1.5B; 1.45 / 1.34 Gbps for 0.5B / 3B, Table 5.3).
+  Venue/author checks done for the references: RaidServe = MLSys 2026 (mlsys.org oral page);
+  Mooncake = FAST '25 with title "Mooncake: Trading More Storage for Less Computation …" (usenix.org);
+  GhostServe authors + "MLSys 2026" (arXiv comment); KevlarFlow, EEP, TARRAGON, SpectrumKV authors
+  (arXiv pages).
+- **Corrections (same night, also fixed in docs):** (1) DéjàVu **does** have prompt-token
+  disaggregation; its fault tolerance is evaluated only without it (§5.2.3), it keeps no
+  prompt-side backup and does not compress replicas — corrects my 00:30 GAP_CHECK row ("no P/D").
+  (2) AnchorTP is accepted at **DATE '26** (arXiv comment), not arXiv-only as the handoff said.
+- **Files changed:** new `reports/build_midterm_report.py`, `reports/make_report_figures.py`,
+  `reports/assets/snu_logo.jpeg` (from the template), `reports/FTLLMServing_Archit.{docx,pdf}`,
+  `figures/2026-10-20_*.png`; edited `docs/GAP_CHECK.md`, `docs/RELATED_WORK.md`,
+  `docs/HANDOFF_2026-10-20.md`, `LOG.md`.
+- **Next:** Devansh + team read the report, sign, and one member submits on Blackboard.
+
+### 2026-10-20 01:46 | machine: laptop | by: Claude | type: CODE
+- **What:** (1) Signed submission copy of the mid-term report: the three students' signatures (from
+  Devansh's `D:\Documents`, only the 3 signature files were opened) cleaned to transparent PNGs and
+  embedded with date 20-10-2026; advisor's signature/date left blank. (2) New 18-slide deck on the
+  DistServe base, following the 12 Oct feedback: "what changed" slide, three fundamentals slides
+  (K/V/token with example and why 16K; why split P/D and why not; replicas, several servers,
+  different GPUs, slow server), DistServe card + setup-justification table, gap in its own words,
+  related-work table, idea + D-11 additions, setup-with-reasons table, 3 result slides, plan, refs.
+- **Command(s):** `python reports/prepare_signatures.py devansh=... anamika=... abhinav=...`;
+  `python reports/build_midterm_report.py --sign --date 20-10-2026`; `python slides/build_midterm_deck.py`;
+  PDF export via Word / PowerPoint COM.
+- **Result:** `reports/submit/FTLLMServing_Archit.{docx,pdf}` (signed, 19 pages),
+  `reports/submit/FTLLMServing_Archit_slides.{pptx,pdf}` (18 slides; same files as
+  `slides/CSD493_MidTerm_FTLLMServing.{pptx,pdf}`). All deck numbers read from `results/`.
+- **Files changed:** new `reports/prepare_signatures.py`, `slides/build_midterm_deck.py`,
+  `slides/CSD493_MidTerm_FTLLMServing.{pptx,pdf}`; `reports/build_midterm_report.py` (`--sign`);
+  `.gitignore` (+ `reports/private/`, `reports/submit/`, `Instructions/` — signatures and signed
+  copies are personal data, kept out of git); `LOG.md`.
+- **Next:** Devansh checks both files and submits (one submission per group).
+
+### 2026-10-20 02:01 | machine: laptop | by: Claude | type: CORRECTION
+- **What:** Final proofread of the mid-term report and deck before submission (facts against sources +
+  plain academic language like the Blackboard sample report).
+- **Corrections (report and/or deck):** (1) DistServe described as "one of the first" P/D systems, not
+  "introduced" it (Splitwise is concurrent). (2) The ~190-requests overload happened in the 32 req/s
+  load test (D-09), not "after a crash". (3) Restore time does not stay at a fixed 20–30 ms overhead;
+  it grows from 26 to 95 ms (1.5B, results file). (4) KevlarFlow no longer described as
+  pipeline-parallel (not checked by us). (5) "Neither" → "None" for five systems. (6) Claim that no
+  disaggregated system recovers in-flight KV narrowed to "not their goal; DistServe leaves it as future
+  work" (Mooncake not read in full). (7) Table 5.1 TTFT row now says "before kill / 30 s after kill /
+  after restart". (8) Qwen2.5 reference author added (A. Yang et al.); Llumnix and Qwen IDs verified.
+  Language: removed phrases such as "In other words", "Two points matter", "worth having", em-dashes in
+  the deck; numbered lists as in the sample. Layout: table rows can no longer split across pages;
+  figures 5.1/5.4 placed before their tables.
+- **Result:** `reports/submit/FTLLMServing_Archit.{docx,pdf}` (signed, 19 pages),
+  `reports/submit/FTLLMServing_Archit_slides.{pptx,pdf}` (18 slides) rebuilt; unsigned copies in
+  `reports/` and `slides/`.
+- **Files changed:** `reports/build_midterm_report.py`, `slides/build_midterm_deck.py`, generated
+  report/deck files, `LOG.md`.
+
+### 2026-11-23 18:30 | machine: laptop | by: Claude | type: NOTE
+- **What:** Status check after a gap (no work 28 Oct – 23 Nov; the chat export in Downloads is this
+  same laptop conversation, not a lab session). Devansh: report + PPT were sent to the advisor, no
+  reply; final-report deadline changed (new date not yet given); lab can be used late. Decided
+  approach: Phase 1 = real single-machine prototype on vLLM now, Phase 2 = multi-machine later if the
+  advisor arranges hardware. Checked the objection "why not LMCache with a remote store?".
+- **Result:** LMCache docs: P/D hand-off is NIXL peer-to-peer; one co-located LMCache server per
+  instance (no shared remote store in P/D mode); no decode-crash recovery documented; decode tokens
+  not stored; LRU cache without guarantees. Details: `docs/GAP_CHECK.md` (check of 23 Nov). Docs
+  only, not run by us.
+- **Files changed:** `docs/GAP_CHECK.md`, `LOG.md`
+- **Decision/Change:** add "retry through prefill with LMCache" as a baseline; consider LMCache as
+  the backup store. PLAN.md not yet updated (needs the new deadline).
+- **Next:** advisor conversation on DistServe; start the Phase-1 prototype (NIXL/LMCache install in the lab).
+
+### 2026-11-27 12:36 | machine: laptop | by: Claude | type: CODE
+- **What:** Wrote the Phase-1 prototype and all experiment code so the lab only has to run it (D-12):
+  `ftserve/` = our vLLM KV connector (`backup_connector.py`, subclass of vLLM 0.31.0's ExampleConnector,
+  source read from the GitHub v0.31.0 tag), store naming + lookup (`kvstore.py`), 8-bit backups
+  (`kvquant.py`), recovery manager with policies fail/restart/recompute/retry_prefill/backup
+  (`pd_client.py`), P/D launcher on one GPU (`pd_launch.py`, uses `lab/workers.py`), experiments E1
+  `bench_recovery.py`, E2/E4 `pd_loadgen.py`, E3 `quality.py`, `analyze.py`, `plots.py`, fake P/D
+  servers `mock_pd.py`, lab batch script `run_lab.sh` (e0–e4). `sim/recovery_sim.py`: timing model +
+  cluster simulation calibrated on `results/lab/2026-10-05_rvr2_*_summary.csv`. Rewrote `PLAN.md`
+  (day plan, gates G0–G4, fallbacks F1–F4). New `docs/LAB_PROMPT_PHASE1.md` for the lab Claude.
+- **Command(s):** `python -m unittest discover -s tests -t . -v`; `python sim/recovery_sim.py check`;
+  smoke runs of `sim/recovery_sim.py model/cluster` (scratchpad output only, not saved to results/).
+- **Result:** 15/15 tests pass (laptop, Python 3.13.14, torch 2.13.0+cpu, httpx 0.28.1): store naming
+  and lookup, INT8 error bound (relative L2 error 0.5% on Gaussian data, 1.2% with a 40× outlier
+  channel), and end-to-end crash runs on the fake servers for all 5 policies (every restored request
+  gives exactly the no-crash tokens; backup policy loads the kept 8-bit copy; no backups left). The
+  vLLM connector itself is **untested** (needs the lab GPU: step E0). No real numbers produced today.
+- **Bugs found by the tests and fixed:** (1) INT8 quantised with the fp32 scale but stored an fp16
+  scale → extra error; now quantises with the stored fp16 scale. (2) Split restore looked for a backup
+  of exactly L tokens and found none; now finds the longest backup and loads its first L tokens.
+- **Files changed:** new `ftserve/*` (13 files), `sim/recovery_sim.py`, `tests/__init__.py`,
+  `tests/test_kvstore_kvquant.py`, `tests/test_pd_mock.py`, `docs/LAB_PROMPT_PHASE1.md`; edited
+  `lab/workers.py` (per-worker flags + mock script, backward compatible), `PLAN.md`,
+  `docs/DECISIONS.md` (D-12), `docs/OPEN_QUESTIONS.md`, `CLAUDE.md` (repo layout), `LOG.md`.
+- **Decision/Change:** D-12 (prototype design). Change from D-11: split restore loads the FIRST L
+  tokens while computing the rest (vLLM's connector can only load a prefix), not Cake's order.
+  PLAN.md rewritten.
+- **Next:** Devansh commits + pushes; asks the advisor for the new dates (G0); lab Day 1 = E0.

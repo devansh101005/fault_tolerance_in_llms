@@ -1,5 +1,10 @@
 # LUMEN — notes, numbers, gaps, and our idea
 
+> **Outdated as a base paper (since 12 Oct 2026, D-10).** The advisor rejected LUMEN at the 12 Oct
+> review (arXiv preprint, not peer-reviewed; setup choices such as 8 GPUs not justified). The base
+> paper is now **DistServe (OSDI '24)** — see `docs/DISTSERVE_NOTES.md`. Keep this file only for
+> citing LUMEN as related work, **labelled "preprint"**.
+
 **Paper:** *LUMEN: Coordinated Failure Recovery for Distributed LLM Serving.*
 Zhang Cao, Patrick P. C. Lee, et al. The Chinese University of Hong Kong.
 arXiv:2606.17787, June 2026. https://arxiv.org/abs/2606.17787

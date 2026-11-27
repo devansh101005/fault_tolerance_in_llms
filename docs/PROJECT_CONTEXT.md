@@ -7,6 +7,10 @@ can read it cold and understand every decision.
 
 Legend: `[UNVERIFIED]` = not yet checked against the original source.
 
+> **Update 20 Oct 2026:** sections 1–8 describe the project up to 12 Oct, when LUMEN was the base
+> paper. Since 12 Oct the base paper is **DistServe (OSDI '24)** — see §9 below,
+> `docs/HANDOFF_2026-10-20.md` and `docs/DECISIONS.md` D-10, D-11.
+
 ---
 
 ## 1. The course
@@ -151,3 +155,23 @@ distributed LLM serving. Details, numbers and their verification status are in
 - CCGrid 2027 deadline: 8 Dec 2026 (from the CFP checked in Sep 2026).
   EuroMLSys 2027 deadline: `[UNVERIFIED — likely Jan–Feb 2027]`.
 - **Ask the advisor** which venue he prefers (see `OPEN_QUESTIONS.md`).
+
+## 9. What changed 12–20 Oct 2026
+
+- **12 Oct review went badly.** The advisor said the basics were weak and rejected LUMEN as base
+  paper: an arXiv preprint, not peer-reviewed, and its setup (e.g. 8 GPUs) is not justified in the
+  paper. A PhD student agreed. He asked eight fundamentals questions (list and model answers in
+  `docs/HANDOFF_2026-10-20.md` §2, §8).
+- **Root cause (owned):** LUMEN was picked without checking venue, peer review, citations, group or
+  setup justification. New paper rule: `docs/HANDOFF_2026-10-20.md` §4.
+- **New base: DistServe (OSDI '24)** — peer-reviewed, ~1,075 citations, public code, and its §4.3
+  leaves fault tolerance for P/D serving as future work (D-10). Gap re-checked against later venues:
+  `docs/GAP_CHECK.md`.
+- **Lab facts (12 Oct):** 1 GPU, 1 Gbps network, no RDMA → a full KV copy from another PC is slower
+  than recomputing it for our models (`docs/LAB_HARDWARE.md`).
+- **19 Oct:** the advisor withdrew the CSD438 course-project exemption; the mid-term report (not
+  submitted on 14 Oct) is due before ~21 Oct. DistServe was not discussed; the advisor is unhappy
+  with progress, so the direction is to be proven by work.
+- **20 Oct:** a PhD researcher asked for more novelty → add-on D-11: compressed (8-bit) backups +
+  load-and-recompute restore + a fault-propagation measurement. New week-by-week plan and fallbacks:
+  `PLAN.md`.

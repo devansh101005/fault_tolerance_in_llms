@@ -1,12 +1,15 @@
 # CSD493 — Fault Tolerance in Distributed LLM Serving
 
 B.Tech CSE Project-1 (6 credits), Shiv Nadar University, Monsoon 2026.
-Student: Devansh Pandey · Advisor: Dr. Archit Somani
+Team: Devansh Pandey, Anamika Pal, Abhinav Bachchas · Advisor: Dr. Archit Somani
 
 When a GPU worker serving an LLM crashes, every in-progress request on it loses
-its KV cache and restarts. This project studies how to keep KV-cache backups safe
-from **machine** failures and how to add fault tolerance to **split
-prefill/decode serving**, building on the LUMEN paper (arXiv 2606.17787).
+its KV cache and restarts. This project adds fault tolerance to **split
+prefill/decode serving**, building on **DistServe (OSDI 2024)**, which leaves fault
+tolerance as future work: keep the prefill-side KV copy as a (compressed) backup,
+restore from it after a decode failure instead of recomputing, and place backups so
+they survive **machine** failures. (Until 12 Oct the project built on LUMEN, arXiv
+2606.17787; see `docs/DECISIONS.md` D-10.)
 
 **Start here:** `CLAUDE.md` (rules + summary) → `PLAN.md` (what to do now) →
 `LOG.md` (what has happened) → `docs/PROJECT_CONTEXT.md` (full story).

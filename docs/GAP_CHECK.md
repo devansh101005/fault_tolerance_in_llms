@@ -48,7 +48,7 @@ Carried over from the handoff (checked 12 Oct by the other chat, not re-done her
 | DéjàVu | ICML 2024 | 85 |
 | KevlarFlow | arXiv | 5 |
 | FailSafe (= RaidServe per handoff) | arXiv | 3 |
-| AnchorTP | arXiv | 3 |
+| AnchorTP | arXiv (DATE '26 per its arXiv comment, checked 20 Oct) | 3 |
 | GhostServe | arXiv entry (MLSys 2026 per its PDF) | 2 |
 | LUMEN | arXiv | 1 |
 
@@ -99,3 +99,65 @@ fault tolerance" blog.
 and the systems side is preprints and blogs. **Not recommended** as a new base; mention only if the advisor asks.
 
 Citation counts for these four arXiv papers: not retrieved (Semantic Scholar rate limit, 12 Oct).
+
+---
+
+## Check of 20 Oct 2026 — novelty add-on (D-11): compressed backups, load + recompute restore
+
+**Question:** does any work already (a) compress KV backups kept for fault tolerance, or (b) restore a
+lost KV cache by loading part and recomputing part, in P/D-disaggregated serving across machines?
+**Method:** web searches (standard + extended), abstracts / relevant sections read for each hit,
+vLLM source and issue tracker. **Limit:** search-engine based, not a full venue sweep.
+
+| Work | Venue | What it does | Relation to D-11 |
+|---|---|---|---|
+| **CacheGen** (arXiv 2310.07240; UChicago-led, with Microsoft, Stanford) | **SIGCOMM 2024** | Encodes KV into a compact bitstream for network loading; 3.5–4.3× smaller KV, 3.2–3.7× lower fetch+processing delay vs KV-reuse systems; adapts compression level or recomputes when bandwidth drops | Compression for **cache reuse**, not fault tolerance. Supporting work. |
+| **Cake**, "Compute Or Load KV Cache? Why Not Both?" (arXiv 2410.03065; U. Michigan) | **ICML 2025** | Computes KV from the first token while loading cached KV from the last token backwards; avg 2.6× lower TTFT vs compute-only / I/O-only; built on LMCache + vLLM | Same split idea, for **cache reuse**, not failure recovery. Supporting work (ML venue, allowed as supporting). |
+| **HCache**, "Fast State Restoration in LLM Serving" (arXiv 2410.05004; Tsinghua) | **EuroSys 2025** | Restores state from hidden states (half the size of the KV for MHA); up to 1.93× lower TTFT vs KV offload, 5.73× vs recompute; 4×A100-40G | **Not usable for us:** §7 says it supports MHA models only; GQA/MQA would need model changes. Our Qwen models use GQA → hidden state 3× larger than KV. No fault tolerance. |
+| **DéjàVu** (arXiv 2403.01876; ETH + MSR) | ICML 2024 | Three techniques: prompt-token disaggregation (to cut pipeline bubbles), microbatch swapping, and KV replication for fault tolerance — worker x streams its KV to worker (x+1)%N (§4.2.3) | **Corrected 20 Oct (same night):** DéjàVu *does* have prompt/token disaggregation, but its fault-tolerance experiment uses a non-disaggregated pipeline ("each stage … does both prompt processing and token generation", §5.2.3); it does not keep the prompt-side KV after sending it to token machines and does not compress replicas (§6 mentions only eviction methods as complementary). The gap still holds, but must be stated this precisely. |
+| **GhostServe** (arXiv 2605.00831) | MLSys 2026 | Erasure-coded parity of KV (N data : K parity) instead of full replicas | Coding, not compression/quantization; single node. |
+| **SplitZip** (arXiv 2605.01708) | arXiv preprint | Lossless GPU compression of KV for P→D transfer; up to 1.32× faster BF16 transfer, 1.30× lower TTFT | Efficiency only; lossless gain too small for 1 Gbps. |
+| **SpectrumKV** (arXiv 2606.08635) | arXiv preprint (appears single-author) | Per-token mixed precision (FP16/INT8/INT4) for P→D transfer; reports **Qwen2.5-7B fails under INT4 KV** | Efficiency only. **Warning for us:** start with 8-bit. |
+| **Concordia** (arXiv 2606.23521) | arXiv preprint (Jun 2026) | Delta checkpointing of GPU state (KV blocks) from a persistent kernel to CXL/host DRAM | Fault tolerance, single machine, no P/D, no compression. |
+| **Bounded-State Restoration** (arXiv 2608.17826) | arXiv preprint (Aug 2026) | Bounds local memory needed to restore large external KV state (LMCache); falls back to recompute on tier failure | Restoration memory, not P/D, not cross-machine backup. |
+
+**vLLM evidence (documentation / code, not papers):**
+- vLLM disaggregated-serving guide (blog, 29 Sep 2026): prefill holds KV until decode collects it
+  (lease, default 30 s); `kv_load_failure_policy` = `fail` (default) or `recompute`. No backup.
+- vLLM PR #12723 (merged 8 Feb 2025): fixed a disaggregated-serving hang where the "prefill kv buffer
+  accumulate and block other prefill from moving forward" — real evidence of prefill/decode coupling.
+- vLLM issue #60425 (open, 7 Oct 2026, MoRIIO connector on ROCm only; author reports NIXL works):
+  a stopped instance's KV stays allocated while its peer runs → restart fails. Connector-specific.
+- vLLM `ExampleConnector` (source, main branch): saves/loads KV via safetensors files in
+  `shared_storage_path` (default `/tmp`), no NIXL/UCX; "simple debug implementation" → fallback F1.
+
+**Verdict (20 Oct 2026):** no work found that compresses KV backups kept for **fault tolerance**, or
+uses load + recompute to **recover from a failure**, in P/D serving across machines. The pieces exist
+separately for cache reuse (CacheGen, Cake) and for fault tolerance without compression (DéjàVu,
+GhostServe). Claim: "not found in our search (20 Oct 2026)". Re-check before the final report.
+
+---
+
+## Check of 23 Nov 2026 — "why not just use LMCache with a remote store?"
+
+**Method:** LMCache docs (docs.lmcache.ai `mp/disaggregated_prefill.html`, legacy
+`api_reference/configurations.html`), vLLM LMCache example page, web search for the LMCache paper
+(arXiv 2510.09665, preprint). Docs only — **nothing was run by us** `[UNVERIFIED in the lab]`. The MP
+configuration, CacheGen/serde and fault-inject pages were not read.
+
+| Question | What the docs say |
+|---|---|
+| How does KV go prefill → decode with LMCache? | Over **NIXL, peer to peer** ("hands it to a decode instance over NIXL"). Not through a shared store. |
+| Is there a shared remote store in P/D mode? | No. One LMCache server **per vLLM instance, co-located**; "they must not share one". Legacy PD mode: "remote_url must be null". |
+| Decode crashes mid-generation? | **Nothing documented**: no retry, re-routing or in-flight recovery. |
+| Generated (decode) tokens stored? | `save_decode_cache` default **false**, and must be false in legacy PD mode. |
+| Granularity | 256-token chunks; partial chunks not saved by default; prompts shorter than one chunk store nothing. |
+| Guarantee | LRU cache in CPU memory (`--eviction-policy LRU`); no replication/durability text; LMCache's adapters "do not currently distinguish a load failure from a cache miss". |
+| Prefill lookup order | "local GPU cache → LMCache → recompute" → a **retried** request sent to the same prefill instance would probably reuse the prompt KV `[UNVERIFIED]`. |
+
+**Reading:** LMCache is a best-effort *cache for reuse*, co-located with each instance; it can give
+back the prompt KV if someone retries the request, but it does not detect the failure, recover the
+request, keep generated tokens, guarantee the copy exists, or place it on another machine.
+**Consequences for us:** (1) add **"retry through prefill with LMCache"** as a baseline — it is the
+honest strongest baseline; (2) consider using LMCache as our backup store instead of writing one;
+(3) our contribution is the recovery path + guarantees + placement + measurement, not "storing KV".

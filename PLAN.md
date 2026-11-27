@@ -1,132 +1,152 @@
 # PLAN
 
-Last updated: 2026-10-03 (by Claude, after advisor meeting on 3 Oct).
-Keep this file current. When anything changes, update it **and** log the change
-in `LOG.md` with type `DECISION`.
+Last updated: 2026-11-27 (by Claude). Keep this file current. When anything changes, update it
+**and** log the change in `LOG.md` with type `DECISION`.
+Earlier plans (12 Oct, 20 Oct) are in git history. The 20 Oct week-by-week plan was **not done**
+(no work 28 Oct – 23 Nov, LOG 2026-11-23).
 
 ---
 
-## 0. Where we are right now
+## 0. Where we are (27 Nov)
 
-- Direction approved (2 Oct 2026). Advisor wants **initial results on Mon 12 Oct,
-  10:30 AM** before full commitment.
-- GPU access from lab in-charge (Kalu sir): **granted 5 Oct — 1 GPU (not 2),
-  Mon–Fri 3–5 PM.** Lab PC (checked 5 Oct): Dell Precision 3680, **Windows 11
-  Enterprise, 1× NVIDIA RTX A4000 16 GB, 32 GB RAM, WSL not installed.** vLLM needs
-  Linux → WSL2 must be installed by an admin (Kalu sir). 16 GB rules out a 7B
-  model for 2 workers: use Qwen2.5-0.5B/1.5B.
-  With 1 GPU, the failure baseline runs **2 vLLM workers on the same GPU** (kill
-  one process); GPU- and machine-level failures stay in the simulation. Ask the
-  advisor for more GPUs.
-- **Progress 5 Oct (evening, lab):** WSL2 + vLLM 0.31.0 working; day-1 checks passed; the
-  **Tue 6 Oct item is done** (2 workers on GPU 0, normal latency at 5 / 10 / 16 req/s × 3 seeds,
-  `results/lab/2026-10-05_normal_*`). Settings: `docs/DECISIONS.md` D-09 (Qwen2.5-1.5B, not 7B;
-  `--max-num-seqs 64`). **Wed 7 + Thu 8 Oct items also done** the same evening: failure baseline
-  at 10 req/s × 5 and 16 req/s × 3 (`results/lab/2026-10-05_kill_w1_*`, LOG 19:37). Finding: on 1
-  shared GPU the survivor gets faster, so the cost of a crash = stall of the interrupted
-  requests (~0.4 s / ~1 s) + ~31 s reload. **Fri 9 Oct item also done** (LOG 20:20): restoring
-  a KV cache from CPU is 2–32× faster than recomputing it (grows with prompt length and model
-  size; `results/lab/2026-10-05_rvr2_*_summary.csv`). Next: Sat 10 Oct figures + slides.
-- 2 GPUs are probably on **one server** → whole-machine crashes can only be
-  *emulated* for now. Say this clearly in slides and reports.
+- **Base paper:** DistServe (OSDI '24), §4.3 leaves fault tolerance as future work (D-10).
+  Our decision; **advisor approval still not asked** (Devansh: "will do").
+- **Submitted:** mid-term report + 18-slide deck (sent to the advisor ~20 Oct; no reply yet).
+- **Results that exist** (all 5 Oct / 12 Oct, in `results/`): crash baseline on 1 GPU,
+  restore-from-CPU vs recompute 2–32×, placement simulation, network break-even 1.3–1.7 Gbit/s.
+- **NEW (27 Nov, laptop): Phase-1 code written** (`ftserve/`, `sim/recovery_sim.py`, `tests/`; D-12):
+  our vLLM connector, recovery manager with 5 policies, launcher, 4 experiments, analysis, plots,
+  simulator. **15 tests pass on the laptop against fake servers. Nothing has run on a GPU yet.**
+- **Deadlines:** final report / supervisor / panel dates were changed — **new dates unknown**
+  (old: report 28 Nov, supervisor 30 Nov, panel 1–3 Dec). Ask the advisor or check Blackboard.
+- **Lab:** CSELAB11-36, 1 × RTX A4000 16 GB, WSL2 + vLLM 0.31.0; official slot Mon–Fri 3–5 PM,
+  Devansh can stay until ~12 AM.
+- Devansh must also do the **CSD438 course project**.
 
----
+## 1. The project in one paragraph
 
-## 1. Three levels of outcome
+DistServe runs prefill and decode on different GPU instances and hands each prompt's KV cache from
+prefill to decode. If a decode instance crashes, its requests lose their KV cache and today must be
+failed or recomputed (vLLM: `kv_load_failure_policy` = fail | recompute). **We keep the prefill-side
+copy as a backup after the hand-off and, on a decode crash, a surviving decode instance loads it and
+recomputes only the tokens generated so far.** On top (D-11): 8-bit backups (1.88× smaller), a split
+restore that loads part of the backup layer by layer while computing the rest (for slow links), and a
+measurement of whether a decode crash spreads to the prefill side. We compare against every realistic
+alternative: fail, restart, recompute, and retry through the prefill's prefix cache (LMCache-like).
 
-| Level | What | Outcome |
+**What we build:** a fault-tolerance layer for P/D serving on vLLM (a connector + a recovery manager),
+plus an evaluation and a calibrated simulator. Not a new model.
+
+## 2. Outcome levels (honest estimates)
+
+| Level | What | Rating |
 |---|---|---|
-| **L1** | Simulation of backup placement under failures + real failure baseline on 2 GPUs | Enough for the 12 Oct review and mid-term report. Not publishable alone. |
-| **L2** | Real prototype on vLLM: KV backups on another worker, injected crashes, measured recovery, compared against baselines; simulator calibrated with real numbers for scale | Solid final report. Publishable at a workshop if results are clean. |
-| **L3** | L2 + split prefill/decode serving with the hand-off used as a backup | Main research contribution. Needs more GPUs, ideally on 2+ servers. |
+| Floor (done) | 5 Oct/12 Oct results + mid-term | ~7/10 |
+| **A (target now)** | E0–E4 on the lab GPU with 3 seeds and CIs, simulator calibrated on E1, final report + talk | **~8/10** |
+| A+ | A + one of: real NIXL hand-off baseline, a 2nd PC (real cross-machine restore), bigger GPU (`bullitt`, only with his own official account) | ~8.5/10 |
+| Phase 2 (after the course) | multi-machine, real machine failures, paper draft — if the advisor arranges hardware | — |
 
-**Target L3. Make sure L2 is finished. L1 is the safety net.**
+## 3. Gates (stop and decide; write the outcome in LOG.md)
 
----
-
-## 2. Decision points
-
-| ID | Date | Question | If YES | If NO |
+| Gate | When | Question | If YES | If NO |
 |---|---|---|---|---|
-| **D0** | Wed 7 Oct | Do we have working GPU access? | Continue lab plan | Go to **F3** for the 12 Oct review; keep pushing for access in person |
-| **D1** | Mon 12 Oct | Does the advisor approve continuing after seeing initial results? | Continue to L2 | Adjust as he says; if he prefers a safer project → **F2** |
-| **D2** | Fri 23 Oct | Can we back up one request's KV cache on another worker, kill the original, and resume it from the backup? | Continue L2 | Go to **F1** |
-| **D3** | Fri 13 Nov | Are L2 results complete (≥5 runs, all baselines)? | Start L3 | Skip L3; spend time on more runs and the report |
-| **D4** | Sat 28 Nov | Final report submitted | — | — |
+| **G0** | Day 0 | Advisor OK with DistServe + this design? New deadlines known? | Continue | Change as he says; keep the code (the FT layer fits any P/D base) |
+| **G1** | Day 1 | E0 passes: connector saves + loads in vLLM, `as_expected` all 1, `backup_fp16` match ≈ 1.0? | Continue | Debug max 1 lab day (lab Claude); then **F1** |
+| **G2** | Day 2 | 3 instances of 1.5B fit on 16 GB (E2 setup)? | 1.5B everywhere | **F2**: E2 on 0.5B (E1/E3 stay 1.5B) |
+| **G3** | Day 2 | Layer-by-layer loading works (`ok: true` in `_loads.jsonl`)? | Split restore measured | **F3**: sync loading only; split restore from the simulator, labelled model |
+| **G4** | Day 6 | All of E1–E4 done with 3 seeds? | Freeze results | Report what exists, say what is missing |
 
-## 3. Fallbacks
+## 4. Fallbacks
 
-- **F1 — Simulation-centred study (if D2 fails).** Keep the real measurements we
-  can make (failure baseline, model reload time, restore-vs-recompute cost) and
-  use them to calibrate the simulator. Evaluate placement policies in simulation
-  at 16–64 workers. Honest framing: characterisation + policy study.
-- **F2 — Direction B (if the advisor wants a safer project).** Reproduce a recent
-  serving paper on lab GPUs (TaiChi, arXiv 2508.01989 is the best fit — must first
-  check whether its code is public `[UNVERIFIED]`) and extend it along one
-  untested dimension. Same vLLM setup is reused.
-- **F3 — No GPU access.** Simulation only, calibrated with published numbers
-  (LUMEN, vLLM documentation). Weaker, but still meets the "preliminary results"
-  requirement for 12 Oct.
+- **F1 — our connector cannot be made to work in vLLM 0.31.0.** Use vLLM's `ExampleConnector`
+  unchanged for the hand-off (prompt must be "old prompt + 1 token") and implement restore as
+  "send prompt + g tokens; vLLM loads nothing → recompute" vs "restore via CPU offloading"
+  (`--kv-offloading-size`, worked on 5 Oct). Weaker (no P/D backup), still a real measurement. ~7.5/10.
+- **F2 — memory too small for P + 2 decode of 1.5B.** Use Qwen2.5-0.5B for E2; or `--max-len 4352`.
+- **F3 — layer-by-layer loading fails.** Keep sync loading; split restore only in the simulator.
+- **F4 — no time for E2 in full.** Keep configs `ref, recompute, retry_prefill, backup, backup_int8_lw`
+  (5 instead of 11) × 3 seeds.
 
----
+## 5. Day-by-day plan
 
-## 4. Day-by-day until the 12 Oct review
+Day numbers count **working days from when Devansh starts in the lab** (Day 1 = first lab day after
+pushing the code; earliest Mon 30 Nov). If the new deadline is short, use the **short track** (§6).
+**Rule: laptop for writing and code changes; the lab only to run.** Every lab day ends with a LOG.md
+entry, `nvidia-smi` showing our memory freed, and Devansh committing + pushing.
 
-Lab slot assumed 3–5 PM, Mon–Fri. **Rule: write and test everything on the laptop
-first. Use lab time only to run.**
+### Phase A — experiments (lab PC, with the lab Claude; prompt in `docs/LAB_PROMPT_PHASE1.md`)
 
-| Date | Where | Task | Output |
+| Day | Who | Work | Done when |
 |---|---|---|---|
-| **Sat 3 Oct** | Laptop | Create GitHub repo (private), push these files. The simulation was already run once in the Claude chat sandbox (see LOG); re-run it on the laptop so results carry a real git hash. Read `LOG.md` last entry and look at `figures/`. | Repo live; reproduced figures |
-| **Sun 4 Oct** | Laptop | Re-read LUMEN Sec. 3, 4.2, 4.5, 6.1 and fill the `Where` column in `docs/LUMEN_NOTES.md`. With Claude Code, write lab scripts: load generator (ShareGPT prompts, Poisson arrivals, streaming to record TTFT), simple round-robin router for 2 vLLM servers, process launcher that records PIDs, kill script that kills only recorded PIDs, logger. Test the logic locally against a mock server. | `lab/` scripts ready |
-| **Mon 5 Oct** | Lab | Follow `docs/LAB_SETUP.md`: record hardware (GPU model, memory, topology, RAM, disk, network). Create Python env, install vLLM, **start model download immediately** (Qwen2.5-7B-Instruct; test first with Qwen2.5-0.5B-Instruct). Start one vLLM server and send test requests. | Hardware facts logged; 1 server working |
-| **Tue 6 Oct** | Lab | 2 vLLM servers (one per GPU) + router + load generator. Measure normal latency (TTFT, per-token latency, throughput) at 2–3 load levels. | `results/lab/2026-10-06_*.csv` |
-| **Wed 7 Oct** | Lab | **Failure test:** under load, kill one worker. Record the latency spike and how long restarted requests wait. Also time how long the killed worker takes to come back (model reload). **D0 check.** | Real failure baseline |
-| **Thu 8 Oct** | Lab | Repeat the failure test 3–5 times for reliable numbers. | Mean ± 95% CI |
-| **Fri 9 Oct** | Lab | Stretch: enable vLLM KV offloading to CPU (exact flags depend on installed vLLM version — check docs). Measure restore-from-CPU vs recompute time for prompts of different lengths. | "Restore is X× faster than recompute" |
-| **Sat 10 Oct** | Laptop | Make figures from `results/` with scripts. Update slides 13–14 with real numbers. | Figures + slides |
-| **Sun 11 Oct** | Laptop | Rehearse 20-minute talk. Prepare answers for likely questions. | Ready |
-| **Mon 12 Oct** | — | **10:30 AM review. D1.** Log the meeting in `docs/meetings/`. | Advisor decision |
-| **Tue 13 Oct** | Laptop | Write mid-term report from slides + results. | Draft |
-| **Wed 14 Oct** | — | **Submit mid-term report on Blackboard.** | Submitted |
+| **0 (laptop, now)** | Devansh | Push the code (commands in chat). Email the advisor: DistServe + design + ask new dates (G0). | Pushed; email sent |
+| **1** | Devansh + lab Claude | `git pull`; `python -m unittest …` (15 tests); download `data/pg1342.txt`; **E0** on 0.5B. Fix connector problems (expected: small API differences). | **G1** passes |
+| **2** | Devansh + lab Claude | E0 on 1.5B; check memory for E2 (**G2**); check layer-by-layer (**G3**); **E1 seed 1** (≈1–1.5 h). | E1 s1 file, all `as_expected` = 1 |
+| **3** | Devansh | **E1 seeds 2–3** (`bash ftserve/run_lab.sh e1` does all 3); **E3** quality (≈1 h). | `…_e1_summary.csv`, `…_e3_n*_summary.csv` |
+| **4** | Devansh | **E2** part 1: `e2` with `SEEDS="1"` (11 configs ≈ 45 min) → check numbers make sense; then seeds 2–3 (≈1.5 h, tmux). | `…_e2_summary.csv` |
+| **5** | Devansh | **E4** (2 policies × 3 seeds × 3 min). Re-run anything broken. | `…_e4_summary.csv` + timelines |
+| **6** | Devansh (lab) + Anamika (laptop) | All figures (`ftserve/plots.py`); simulator recalibrated on E1 (`--calib`); **G4** freeze. | `figures/` complete; LOG complete |
 
-**What to show on 12 Oct (preliminary results):**
-1. Simulation: share of interrupted requests that lose their backup, by placement
-   policy, under random worker crashes vs whole-machine crashes. **(must have)**
-2. Real 2-GPU failure baseline: latency timeline before/after killing a worker.
-   **(must have if GPUs work)**
-3. Model reload time after a crash. (good to have)
-4. Restore-from-CPU vs recompute cost. (good to have — strongest motivation)
+Parallel (laptop, from Day 1): **Anamika** — simulator runs (S1: `model` for 0.5B/1.5B/3B, `cluster`
+for MTBF 10–240 min, backup-loss 0 vs 1 for "same machine"), related-work update. **Abhinav** —
+fundamentals Q&A sheet (≥25 "why" questions with answers), figure checks, slide skeleton.
 
-Also on 12 Oct: **ask for more GPUs**, ideally on 2+ separate servers, for L2/L3.
+### Phase B — report and presentation (laptop, here with Claude)
 
----
+| Day | Who | Work |
+|---|---|---|
+| 7 | all | Results meeting: every figure explained in 2 sentences by the person who presents it. Decide the 3 headline numbers. |
+| 8–10 | Anamika (lead) + Devansh | **Final report** (reuse mid-term chapters 1–4): new ch. Design & Implementation, Evaluation (E1–E4 + S1), Discussion (limits, honest negatives), Conclusion & Future work (Phase 2). Built by script like the mid-term (`reports/`), numbers read from `results/`. |
+| 11 | all | Proofread: facts vs PDFs, every number traced to a file, no AI-sounding text. Signatures. |
+| 12–13 | Abhinav (lead) | **Slides** (≤18), speaker notes per person, demo video of a crash + restore (screen recording in the lab, optional). |
+| 14 | all | 2 full rehearsals with timer + Q&A drill from the fundamentals sheet. |
 
-## 5. Week-by-week after the review
+**Report outline (final):** 1 Introduction · 2 Background (P/D, KV cache, DistServe) · 3 Related work
+· 4 Design (backup lifetime, recovery manager, policies, 8-bit, split restore) · 5 Implementation
+(connector on vLLM 0.31, store, emulated link, what was changed from ExampleConnector and why) ·
+6 Evaluation (setup with reasons; E1 restore vs recompute; E2 under load; E3 quality; E4 propagation;
+S1 simulation) · 7 Discussion & limitations · 8 Conclusion & future work · References.
 
-| Week | Dates | Task | Exit check |
-|---|---|---|---|
-| W1 | 15–18 Oct | Read vLLM's KV connector / KV offloading code and Sarathi-Serve + DistServe. Design the backup mechanism (copy a request's KV blocks to another worker's CPU memory; restore after failure). | Design note in `docs/` |
-| W2 | 19–25 Oct | Implement backup + restore for a single request across 2 workers. **D2 on Fri 23 Oct.** | Kill-and-resume demo works, or switch to F1 |
-| W3 | 26 Oct – 1 Nov | Add placement policies (random other worker, fixed neighbour, LUMEN-style least-loaded, machine-aware least-loaded) and a failure-injection harness to the prototype. | Policies selectable by flag |
-| W4 | 2–8 Nov | Real-GPU experiments: all baselines, ≥5 runs each. Measure recovered share, recovery time, latency during the failure window, steady-state overhead. Calibrate simulator with measured costs. | Results files + figures |
-| W5 | 9–15 Nov | Scale study in the calibrated simulator (16–64 workers, 2/4/8 GPUs per machine). **D3 on Fri 13 Nov.** | Scaling figures |
-| W6 | 16–22 Nov | **L3** (if D3 = yes): split prefill/decode in vLLM; keep prefill-side copy after hand-off; recover decode failures from it. Otherwise: more runs + sensitivity analysis. | L3 result or stronger L2 |
-| W7 | 23–28 Nov | Final report. Feature freeze on 23 Nov. **Submit 28 Nov.** | Submitted |
-| — | 30 Nov | Supervisor end-term evaluation | — |
-| — | 1–3 Dec | Panel evaluation (40%). Slides built 25–29 Nov. | — |
-| — | Dec–Jan | Paper writing if results are good (venue decided with advisor). | — |
+**Talk outline (≤18 slides):** problem (1) · DistServe + gap in its words (2) · idea (1) · design (2)
+· setup + why (1) · E1 (2) · E2 (2) · E3 (1) · E4 (1) · simulation (1) · limitations (1) · future
+work / Phase 2 (1) · summary (1) · backup slides: baselines, emulation, memory cost.
 
----
+### Phase C — only if time is left (any order)
 
-## 6. Risks and how we handle them
+1. NIXL install (`uv pip install nixl`, Devansh approves) → real GPU-to-GPU hand-off baseline.
+2. Real LMCache retry baseline (`LMCacheConnectorV1`).
+3. 2nd lab PC: cross-machine restore over the real 1 Gbit/s link (net_bench first).
+4. `bullitt` 96 GB GPU — **only with Devansh's own official account** and written OK.
+
+## 6. Short track (if the deadline is ≤ 1 week away)
+
+Day 1 E0 → Day 2 E1 (1.5B, lengths 1K/4K/16K, 1 seed) + E2 with F4 configs, 1 seed → Day 3 E3
+(10 prompts) → Days 4–5 report + slides with what exists, every gap stated. ~7.5/10.
+
+## 7. Hardware and permissions
+
+| What | Need | Have? |
+|---|---|---|
+| GPU | 1 × A4000 16 GB (CSELAB11-36) | ✅ |
+| RAM for the store | `/dev/shm` in WSL (≈ half of WSL's 15.5 GB); E1 at 16K uses ~0.5 GB per backup | ✅ check `df -h /dev/shm` on Day 1 |
+| Software | nothing new for A (vLLM 0.31.0 + torch + safetensors already there) | ✅ |
+| Text for E3 | `data/pg1342.txt` (Project Gutenberg, public domain; git-ignored) | download Day 1 |
+| Late lab hours | Devansh: OK until ~12 AM | ✅ |
+| 2nd PC / bigger GPU | only for A+ / Phase 2 | ❌ |
+
+## 8. Team split
+
+- **Devansh:** lab runs (Phase A), design + implementation chapters, presents design + E1/E2.
+- **Anamika:** simulator runs + S1 section, related work, final-report lead, presents background + S1.
+- **Abhinav:** fundamentals sheet, figure checks, slides lead, presents E3/E4 + limitations.
+
+## 9. Risks
 
 | Risk | Handling |
 |---|---|
-| GPU access delayed | Go to Kalu sir in person on Mon 5 Oct if no email reply. F3 if nothing by 7 Oct. |
-| Only 2 GPUs on one server | Emulate machine failures by grouping workers; state it. Ask for more GPUs on 12 Oct. |
-| 2-hour slots are short | Prepare everything on laptop; run long jobs in `tmux`; log every run. |
-| vLLM internals too hard for backup/restore | D2 check on 23 Oct → F1. |
-| LUMEN code not public | Re-implement its placement rule as a baseline and say so. |
-| Fast-moving area (new papers) | Check arXiv weekly for "LLM serving fault tolerance"; log anything relevant as `NOTE`. |
-| Mid-term report squeezed by review on 12 Oct | Report is built from the same slides and results; draft starts 13 Oct. |
+| Connector API differs from what we read (untested in vLLM) | E0 on Day 1 catches it; lab Claude fixes against the installed source; F1 after 1 day |
+| GPU memory too small for 3 instances | G2 → F2 |
+| Emulated link questioned by the panel | Say plainly: bandwidth-only emulation; real 1 Gbit/s numbers from 12 Oct back the break-even |
+| retry_prefill baseline as fast as ours | Report it honestly; our differences: no guarantee for retry (LRU), extra load on prefill, second hand-off; E2 shows when each wins |
+| 8-bit changes outputs | E3 measures it; recompute is the control; if bad, keep fp16 backups and say so |
+| Advisor rejects DistServe late | Ask at G0, before the lab days |
+| CSD438 / exams eat days | Use the short track |

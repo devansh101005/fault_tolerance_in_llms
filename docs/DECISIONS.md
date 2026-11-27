@@ -38,7 +38,7 @@ Format: **D-NN — Title** · date · status (Active / Superseded by D-xx)
   `PROJECT_CONTEXT.md` §6.
 
 ### D-05 — Fault tolerance in distributed LLM serving, building on LUMEN
-2026-10-02 · Active (approved by advisor by email)
+2026-10-02 · Superseded by D-10 (the topic stays; LUMEN is no longer the base paper)
 - **Decision:** Main contribution = fault tolerance for split prefill/decode
   serving using the hand-off as a backup; supporting contribution =
   machine-aware, load-balanced backup placement.
@@ -95,3 +95,81 @@ Format: **D-NN — Title** · date · status (Active / Superseded by D-xx)
   24); 5/10/16 ≈ 25/50/75 %.
 - **Alternatives:** lower `--gpu-mem` to leave headroom (does not bound the growth); no cap
   and stay at low load (rejected: the survivor after a kill would hit the collapse).
+
+### D-10 — Replace LUMEN as base paper with DistServe (OSDI 2024)
+2026-10-12 (recorded 2026-10-20) · Active — **our decision; not yet approved by the advisor** (not asked; see LOG 2026-10-19)
+- **Context:** At the 12 Oct review the advisor rejected LUMEN (arXiv preprint, not
+  peer-reviewed; setup choices such as 8 GPUs not justified). A PhD student (Srajal Tiwari)
+  agreed. The advisor is unhappy with progress; Devansh will show the new direction through work.
+- **Decision:** Base paper = **DistServe** (OSDI 2024), whose §4.3 leaves fault tolerance for
+  prefill/decode-disaggregated serving as future work. Supporting: GhostServe and RaidServe
+  (MLSys 2026), Mooncake (FAST 2025). LUMEN, KevlarFlow, AnchorTP and other arXiv papers → related
+  work only, labelled "preprint". Topic (fault tolerance in distributed LLM serving, prefill-side
+  KV copy as a backup, machine-aware placement as a supporting piece) is unchanged from D-05.
+- **Rule adopted** (`docs/HANDOFF_2026-10-20.md` §4): base papers must be peer-reviewed at a top
+  systems venue (OSDI/SOSP/NSDI/EuroSys/ATC/FAST/ASPLOS); every setup choice we rely on must be
+  explainable, or its lack of justification noted by us; the gap is re-checked against later work
+  (`docs/GAP_CHECK.md`).
+- **Why:** Peer-reviewed, ~1,075 citations (Semantic Scholar, 12 Oct), public code, and it names
+  our problem as future work in its own text (`docs/DISTSERVE_NOTES.md`).
+- **Alternatives:** ServerlessLLM (OSDI '24) / BlitzScale (OSDI '25) fast model reload (fallback);
+  Llumnix (OSDI '24) live migration.
+
+### D-11 — Novelty add-on: compressed KV backups + load-and-recompute restore; measure fault propagation
+2026-10-20 · Active (our decision; to be shown to the advisor / PhD researcher)
+- **Context:** A PhD researcher asked for more novelty. The lab probe (12 Oct) showed that on the
+  lab's 1 Gbps network a full FP16 KV copy from another PC (469.8 MB → ~3.76 s at line rate) is
+  slower than recomputing it (2.18 s, measured 5 Oct) for Qwen2.5-1.5B at 16K tokens.
+- **Decision:**
+  1. Store the prefill-side backup **compressed to 8 bits** (INT8 first; FP8 if the cast works on
+     the A4000). INT4 only after a quality test passes.
+  2. Restore by **loading the KV of the last part of the prompt over the network while the GPU
+     recomputes the first part** (KV of a token depends only on earlier tokens; idea from Cake,
+     ICML '25), with the split point chosen from network speed and recompute speed.
+  3. In the W2 crash test, also **measure fault propagation**: latency of *other* requests when a
+     decode instance dies (vLLM's prefill side holds KV for up to the 30 s lease). If it appears,
+     add containment: move held KV to CPU (compressed) on failure — the held KV becomes the backup.
+- **Why:** Turns our negative 1 Gbps result into the research question; needs no big GPU; works in
+  every fallback (PLAN §4). Built on peer-reviewed pieces (CacheGen SIGCOMM '24: KV compression for
+  network transfer, 3.5–4.3× smaller; Cake ICML '25: compute + load in parallel, 2.6× lower TTFT;
+  DéjàVu ICML '24: KV replication for fault tolerance, uncompressed). In our 20 Oct search, no paper
+  compresses fault-tolerance KV backups or uses load+recompute for failure recovery in P/D serving
+  (`docs/GAP_CHECK.md`, check of 20 Oct) — claim it as "not found in our search", never "nobody did it".
+- **Rough effect (estimates from measured 469.8 MB and 2.18 s, not measurements):** 8-bit over
+  1 Gbps ~1.88 s (~1.16× faster than recompute); 8-bit + load/recompute ~1.0 s (assumes recompute
+  time linear in tokens); INT4 ~0.94 s. Compression/decompression time not yet measured.
+- **Alternatives rejected:** HCache (EuroSys '25, restore from hidden states) — MHA models only (its
+  §7); for our GQA Qwen models the hidden state is 3× larger than the KV (1536 vs 512 values per
+  token per layer). Lossless compression (SplitZip, preprint): only up to 1.32×.
+
+### D-12 — Phase-1 prototype design: our own file-store connector on vLLM's ExampleConnector; recovery manager in the client
+2026-11-27 · Active (our decision; written on the laptop, not yet run in the lab)
+- **Context:** Phase 1 must run on the one lab GPU (A4000 16 GB, WSL2, vLLM 0.31.0). NIXL, UCX,
+  LMCache and Mooncake are not installed (docs/LAB_HARDWARE.md §6) and their behaviour on WSL is
+  unknown. The 23 Nov check (docs/GAP_CHECK.md) asked for a "retry through prefill, LMCache-like" baseline.
+- **Decision:**
+  1. **Connector:** `ftserve/backup_connector.py`, a subclass of vLLM 0.31.0's `ExampleConnector`
+     (code read from the v0.31.0 tag, 27 Nov), loaded with `kv_connector_module_path`. The prefill
+     instance writes each prompt's KV to a folder store in RAM (`/dev/shm`), standing in for the
+     prefill machine's host memory; the decode instance loads it. The same copy is the hand-off AND
+     the backup (this is the idea: keep it after the hand-off). No extra library to install.
+  2. **Recovery manager in the client** (`ftserve/pd_client.py`), like D-08's router: policies
+     fail / restart / recompute / retry_prefill / backup. `retry_prefill` = send prompt + generated
+     tokens back to the prefill instance, whose prefix cache may still hold the prompt — the
+     LMCache-like baseline without installing LMCache. Baselines free the copy after the hand-off
+     (as P/D systems do today); ours keeps it until the request ends.
+  3. **"Other machine" emulated** by pacing loads to B Gbit/s (`ft_emu_gbps`), since we have one PC.
+  4. **Split restore (change from D-11 point 2):** vLLM's connector API can only load a *prefix* of
+     the prompt (the external tokens come right after the locally computed ones). So we load the
+     FIRST L tokens layer by layer while the GPU computes the rest, time ≈ max(load, compute) —
+     the reverse of Cake's "compute the front, load the back". Computing the end of a prompt costs
+     more than computing its start (longer context), so our split gains less than Cake's would; the
+     simulator (sim/recovery_sim.py) reports both the sequential and the overlapped model.
+  5. **Fault propagation (D-11 point 3):** with this store the prefill side copies KV to host
+     memory immediately, so a decode crash cannot hold prefill GPU memory (the NIXL 30 s lease
+     problem does not arise by design). E4 measures what is left: backup memory growth and prefill
+     queueing while no decode instance is alive. A NIXL pull measurement is optional (needs install).
+- **Why:** Works on the hardware we have, nothing to install, every line explainable; tested on the
+  laptop against fake servers (15 tests) except the connector itself, which needs vLLM (lab step E0).
+- **Alternatives:** NIXL P/D (real GPU-to-GPU hand-off; install + WSL risk → optional extra);
+  LMCache with a remote store (LRU, no guarantee, per-instance servers in P/D mode — 23 Nov check).
