@@ -1,6 +1,6 @@
 # PLAN
 
-Last updated: 2026-11-27 (by Claude). Keep this file current. When anything changes, update it
+Last updated: 2026-11-28 (by Claude: G1 wording, gate outcomes, F2/F4 marked as used — D-13). Keep this file current. When anything changes, update it
 **and** log the change in `LOG.md` with type `DECISION`.
 Earlier plans (12 Oct, 20 Oct) are in git history. The 20 Oct week-by-week plan was **not done**
 (no work 28 Oct – 23 Nov, LOG 2026-11-23).
@@ -16,7 +16,10 @@ Earlier plans (12 Oct, 20 Oct) are in git history. The 20 Oct week-by-week plan 
   restore-from-CPU vs recompute 2–32×, placement simulation, network break-even 1.3–1.7 Gbit/s.
 - **NEW (27 Nov, laptop): Phase-1 code written** (`ftserve/`, `sim/recovery_sim.py`, `tests/`; D-12):
   our vLLM connector, recovery manager with 5 policies, launcher, 4 experiments, analysis, plots,
-  simulator. **15 tests pass on the laptop against fake servers. Nothing has run on a GPU yet.**
+  simulator. 15 tests pass on the laptop against fake servers.
+- **NEW (27 Nov, lab): Phase A experiments done** — E0–E4, 3 seeds each (E2 reduced, D-13);
+  summary `docs/LAB_DAY_2026-11-27.md`. 28 Nov (laptop): paired E2 analysis, per-run figures,
+  simulator with the measured load floor (D-13). **Next: Phase B (report + slides).**
 - **Deadlines:** final report / supervisor / panel dates were changed — **new dates unknown**
   (old: report 28 Nov, supervisor 30 Nov, panel 1–3 Dec). Ask the advisor or check Blackboard.
 - **Lab:** CSELAB11-36, 1 × RTX A4000 16 GB, WSL2 + vLLM 0.31.0; official slot Mon–Fri 3–5 PM,
@@ -51,10 +54,14 @@ plus an evaluation and a calibrated simulator. Not a new model.
 | Gate | When | Question | If YES | If NO |
 |---|---|---|---|---|
 | **G0** | Day 0 | Advisor OK with DistServe + this design? New deadlines known? | Continue | Change as he says; keep the code (the FT layer fits any P/D base) |
-| **G1** | Day 1 | E0 passes: connector saves + loads in vLLM, `as_expected` all 1, `backup_fp16` match ≈ 1.0? | Continue | Debug max 1 lab day (lab Claude); then **F1** |
+| **G1** | Day 1 | E0 passes: connector saves + loads in vLLM, `as_expected` all 1, crash run all `ok`, and **`backup_fp16` changes the output no more than recompute does** (match vs the recompute control, not vs 1.0 — D-13) | Continue | Debug max 1 lab day (lab Claude); then **F1** |
 | **G2** | Day 2 | 3 instances of 1.5B fit on 16 GB (E2 setup)? | 1.5B everywhere | **F2**: E2 on 0.5B (E1/E3 stay 1.5B) |
 | **G3** | Day 2 | Layer-by-layer loading works (`ok: true` in `_loads.jsonl`)? | Split restore measured | **F3**: sync loading only; split restore from the simulator, labelled model |
 | **G4** | Day 6 | All of E1–E4 done with 3 seeds? | Freeze results | Report what exists, say what is missing |
+
+**Gate outcomes (27 Nov lab day, LOG.md):** G1 passed under the wording above (D-13); G2 passed with a
+fixed KV size; G3 passed (layer-by-layer loads `ok`); G4: E0–E4 done, 3 seeds each, E2 in the reduced
+form F2 + F4 (D-13). Results summary: `docs/LAB_DAY_2026-11-27.md`.
 
 ## 4. Fallbacks
 
@@ -63,9 +70,10 @@ plus an evaluation and a calibrated simulator. Not a new model.
   "send prompt + g tokens; vLLM loads nothing → recompute" vs "restore via CPU offloading"
   (`--kv-offloading-size`, worked on 5 Oct). Weaker (no P/D backup), still a real measurement. ~7.5/10.
 - **F2 — memory too small for P + 2 decode of 1.5B.** Use Qwen2.5-0.5B for E2; or `--max-len 4352`.
+  **USED for E2 (27 Nov): `--max-len 4352`, prompts 1K–4K, 1.5B kept (D-13).**
 - **F3 — layer-by-layer loading fails.** Keep sync loading; split restore only in the simulator.
 - **F4 — no time for E2 in full.** Keep configs `ref, recompute, retry_prefill, backup, backup_int8_lw`
-  (5 instead of 11) × 3 seeds.
+  (5 instead of 11) × 3 seeds. **USED for E2 (27 Nov, D-13).**
 
 ## 5. Day-by-day plan
 

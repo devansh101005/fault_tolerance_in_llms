@@ -1,0 +1,2 @@
+ours,baseline,crashes,hit_requests,ours_faster_crashes,sign_p_crashes,ours_faster_requests,sign_p_requests_not_independent,stall_saved_per_crash_s,stall_saved_ci95_s,baseline_over_ours_mean,pairing_problems
+backup_coldrestart,recompute_coldrestart,3,10,2/3,1.0,5/10,1.0,-0.5789,4.1847,0.99,0

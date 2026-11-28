@@ -1402,3 +1402,55 @@ planning chats, so their times are approximate.
 - **Next (Devansh):** `git push`; read `docs/LAB_DAY_2026-11-27.md` §4 (decisions: G1 wording, S1 int8/split label,
   E2 setup sentence in the report, E2 figure CI note).
 - **Ref:** the one-time exception entry is the one headed "2026-11-27 17:17 … type: DECISION".
+
+
+### 2026-11-28 13:10 | machine: laptop | by: Claude | type: CODE
+- **What:** Laptop items 4–7 of the 28 Nov plan (Devansh): paired E2 analysis, per-run E2/E4 figures,
+  measured 8-bit/load cost in the simulator + S1 re-run, PLAN G1 wording, D-13. No GPU.
+  Git `f6a8c9a` + the uncommitted changes below; Python 3.13.14, matplotlib 3.11.2 (laptop).
+- **Command(s):**
+  `python -m ftserve.analyze paired results/lab/2026-11-27_e2_*_s?.csv --ours backup --tag 2026-11-27_e2`;
+  `python -m ftserve.analyze paired results/lab/2026-11-27_e4_*_s?.csv --ours backup_coldrestart --tag 2026-11-27_e4`;
+  `python -m ftserve.plots crash results/lab/2026-11-27_e2_summary.csv --out figures/2026-11-28_e2_perrun` (same for e4);
+  `python sim/recovery_sim.py check [--calib results/sim/2026-11-27_calib_e1_1.5b.csv --loadcost results/lab/2026-11-27_e1_summary.csv]`;
+  `python sim/recovery_sim.py validate --model 1.5b --tpot-ms 32.6 --calib <same> --loadcost <same> --out results/sim/2026-11-28_validate_e1_1.5b.csv`;
+  `python sim/recovery_sim.py model --model 1.5b --tpot-ms 32.6 --calib <same> --loadcost <same> --out results/sim/2026-11-28_recovery_model_1.5b_e1calib_floor.csv`;
+  `python sim/recovery_sim.py cluster --model 1.5b --tpot-ms 32.6 --calib <same> --loadcost <same> --backup-loss {0,1} --out results/sim/2026-11-28_cluster_1.5b_e1calib_floor_loss{0,1}.csv`;
+  `python -m unittest discover -s tests -t .`.
+- **Result:**
+  - **Paired E2** (`results/lab/2026-11-27_e2_paired_{summary,requests}.csv`): under every policy the same seed
+    hit the SAME requests (same req_id and prompt length, kill at the same time; pairing problems 0). backup vs
+    recompute: faster on **3/3 crashes** (sign test p = 0.25) and **10/10 hit requests** (p = 0.002, but requests
+    of one crash are not independent), stall saved 0.373 ± 0.4974 s per crash, recompute/backup = 3.23×.
+    vs retry_prefill: 3/3, 10/10, 0.3602 ± 0.2846 s, 3.36×. vs backup_int8_lw: 3/3, 10/10, 0.0908 ± 0.3175 s, 1.57×.
+    → consistent direction, still not significant over crashes (3 crashes); more seeds needed.
+  - **Paired E4** (`results/lab/2026-11-27_e4_paired_*`): backup vs recompute with ONE decode instance: 2/3 crashes,
+    5/10 requests, −0.5789 ± 4.1847 s → no difference (both wait for the ~26.5 s cold restart), as expected.
+  - **Figures** `figures/2026-11-28_{e2,e4}_perrun_{stall_mean_s,slo_share}.png`: one point per run, mean as a line,
+    same-seed points joined; checked by eye against `..._runs.csv`. 8-bit runs now get the 8-bit colour (before,
+    `backup_int8_lw` was drawn in the fp16 colour). The 27 Nov bar figures are kept unchanged.
+  - **Simulator load floor:** validate over 246 E1 rows not used for calibration: median |error| 9.5 % (old model)
+    → **5.3 %**; 8-bit, n ≥ 4K, g = 32: 31.6 % → **3.7 %** (max 80.6 → 12.9 %). 16K layer-by-layer rows all within
+    ~1.2 %. Remaining errors: n ≤ 2K up to +60.4 % (overhead O = 24 ms from 5 Oct too big; 10–20 ms absolute),
+    g = 512 up to −40.0 %, fp16 all-at-once at 25 Gbit/s −30.0 %. `check`: all checks passed (with and without floor).
+  - **S1 re-run (MODEL output):** cluster, MTBF 60 min, backup loss 0: mean stall recompute 0.668 s, backup 0.239 s,
+    backup_lw 0.229 s, **backup_lw_int8 0.167 s** (27 Nov model: 0.147 s), split 0.198 s, restart 4.650 s; loss 1:
+    all backup variants = recompute (0.668 s). Model at 16K/32K: 8-bit layer-by-layer no longer improves above
+    ~10 Gbit/s (floor ~300 ms at 16K), as measured.
+  - **Tests: 21 OK** (15 old + 6 new in `tests/test_paired_and_sim.py`), 68.3 s.
+- **Files changed:** `ftserve/analyze.py` (new `paired`, `sign_test`), `ftserve/plots.py` (`crash`: per-run points,
+  `--runs`, `style_of`, `pretty` labels), `sim/recovery_sim.py` (`loglog`, `LoadCost`, `--loadcost`, `split_at`,
+  `validate`, checks), new `tests/test_paired_and_sim.py`, `PLAN.md` (G1 wording, gate outcomes, F2/F4 used, §0),
+  `docs/DECISIONS.md` (D-13), `LOG.md`; new results `results/lab/2026-11-27_{e2,e4}_paired_{summary,requests}.csv`,
+  `results/sim/2026-11-28_{validate_e1_1.5b,recovery_model_1.5b_e1calib_floor,cluster_1.5b_e1calib_floor_loss0,cluster_1.5b_e1calib_floor_loss1}.csv`;
+  4 PNGs `figures/2026-11-28_*_perrun_*`.
+- **Decision/Change:** **D-13** (quality judged vs recompute; E2 = F2 + F4; setup fixes kept; paired analysis by
+  crash; per-run figures; simulator load floor). PLAN.md G1 wording changed accordingly.
+- **Next:** lab: E2 seeds 4–9 (prompt given in chat 28 Nov), then `analyze paired` over all 9 seeds; laptop: report.
+
+
+### 2026-11-28 13:14 | machine: laptop | by: Claude | type: CORRECTION
+- **What:** Corrects the entry headed "2026-11-28 13:10 … type: CODE": "16K layer-by-layer rows all within ~1.2 %"
+  holds for the **backup_fp16 / backup_int8** layer-by-layer rows (g = 32, link 1/10/25 Gbit/s: −1.2 … +0.5 %).
+  The **split** rows at 16K are off by −12.2 % (10 Gbit/s, load 75 %) to −1.1 % (`results/sim/2026-11-28_validate_e1_1.5b.csv`).
+- **Files changed:** `LOG.md`

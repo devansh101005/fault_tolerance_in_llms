@@ -13,6 +13,7 @@ import argparse
 import csv
 import json
 import os
+import statistics
 
 import matplotlib
 
@@ -138,18 +139,74 @@ def cmd_bench(a):
         save(fig, a.out, f"g{a.g}_split")
 
 
+def style_of(label):
+    """Crash-run label (analyze.label) -> STYLE key, so 8-bit runs keep the 8-bit colour."""
+    if label.startswith("retry_prefill"):
+        return "retry_prefill"
+    if label.startswith("backup"):
+        return "backup_int8" if "int8" in label else "backup"
+    first = label.split("_")[0]
+    return first if first in STYLE else "backup"
+
+
+def pretty(label):
+    """'backup_int8_lw_10gbps' -> 'ours: backup\n8-bit, layer by layer\n10 Gbit/s' (axis labels)."""
+    names = {"recompute": "recompute", "retry_prefill": "retry via prefill", "backup": "ours: backup",
+             "restart": "restart", "fail": "fail"}
+    if "nocrash" in label:
+        return "no crash\n(reference)"
+    pol = next(p for p in sorted(names, key=len, reverse=True) if label.startswith(p))
+    extra = {"int8": "8-bit", "lw": "layer by layer", "coldrestart": "cold restart", "nocrash": "no crash"}
+    parts = []
+    for t in label[len(pol):].strip("_").split("_"):
+        if t:
+            parts.append(extra.get(t) or (t.replace("gbps", " Gbit/s") if t.endswith("gbps")
+                                          else t.replace("frac", "load ") if t.startswith("frac") else t))
+    return "\n".join([names[pol]] + ([", ".join(parts)] if parts else []))
+
+
+def crash_order(label):
+    """Baselines first, our policy last; the no-crash reference at the very end."""
+    return ("nocrash" in label, label.startswith("backup"), "int8" not in label, label)
+
+
 def cmd_crash(a):
     rows = read(a.summary)
+    runs_path = a.runs or a.summary.replace("_summary.csv", "_runs.csv")
+    runs = read(runs_path) if os.path.exists(runs_path) else []
     for metric, ylabel in (("stall_mean_s", "mean stall of requests hit by the crash (s)"),
                            ("slo_share", "share of requests meeting the SLO")):
+        labels = sorted((x["label"] for x in rows if num(x[metric]) is not None), key=crash_order)
         fig, ax = plt.subplots(figsize=(7, 4))
-        for i, x in enumerate(rows):
-            cond = x["label"].split("_")[0] if x["label"].split("_")[0] in STYLE else "backup"
-            if x["label"].startswith("retry_prefill"):
-                cond = "retry_prefill"
-            ax.bar(i, num(x[metric]) or 0, yerr=num(x[metric + "_ci95"]) or 0, color=STYLE[cond][0],
-                   width=0.6, capsize=3, edgecolor="white", linewidth=2)
-        ax.set_xticks(range(len(rows)), [x["label"].replace("_", "\n", 1) for x in rows], fontsize=8)
+        if runs:
+            # one point per run (seed) + the mean as a short line; points of the same seed are
+            # joined, because the same seed = the same prompts and the same crash (paired design).
+            # Used instead of mean +- t-CI bars, which go below 0 with only 3 runs.
+            by_seed = {}
+            for i, lab in enumerate(labels):
+                color, marker, _ = STYLE[style_of(lab)]
+                pts = [(x["seed"], num(x[metric])) for x in runs if x["label"] == lab and num(x[metric]) is not None]
+                for seed, y in sorted(pts):
+                    by_seed.setdefault(seed, []).append((i, y))
+                ys = [y for _, y in pts]
+                ax.scatter([i] * len(ys), ys, color=color, marker=marker, s=48, edgecolor="white",
+                           linewidth=1.5, zorder=3)
+                if ys:
+                    m = statistics.fmean(ys)
+                    ax.hlines(m, i - 0.25, i + 0.25, color=color, linewidth=2.5, zorder=2)
+                    ax.annotate(f"{m:.3g}", (i + 0.27, m), va="center", fontsize=8, color=TEXT)
+            for pts in by_seed.values():
+                pts.sort()
+                ax.plot([p[0] for p in pts], [p[1] for p in pts], color=GRID, linewidth=1, zorder=1)
+            ax.set_ylim(0, 1.02 if metric.endswith("share") else ax.get_ylim()[1] * 1.06)
+            ax.set_title(f"points = runs (seeds), line = mean, n = {len(by_seed)} seeds", fontsize=8, color=TEXT)
+        else:
+            for i, lab in enumerate(labels):
+                x = next(x for x in rows if x["label"] == lab)
+                ax.bar(i, num(x[metric]) or 0, yerr=num(x[metric + "_ci95"]) or 0,
+                       color=STYLE[style_of(lab)][0], width=0.6, capsize=3, edgecolor="white", linewidth=2)
+        ax.set_xticks(range(len(labels)), [pretty(lab) for lab in labels], fontsize=8)
+        ax.set_xlim(-0.6, len(labels) - 0.3)
         axes(ax, "", ylabel)
         save(fig, a.out, metric)
 
@@ -202,6 +259,9 @@ def main():
         p.add_argument("--out", required=True)
         if name == "bench":
             p.add_argument("--g", type=int, default=32)
+        if name == "crash":
+            p.add_argument("--runs", default=None,
+                           help="per-run CSV of analyze crash (default: <tag>_runs.csv next to the summary)")
     t = sub.add_parser("timeline")
     t.add_argument("run_csv")
     t.add_argument("--out", required=True)

@@ -11,17 +11,23 @@ t-distribution helper from lab/analyze_lab.py. Each summary is written next to i
              SLO (stated in the report): TTFT <= --slo-ttft AND no gap between tokens > --slo-gap.
     compare  do two runs with the same prompts produce the same tokens? (crash run vs no-crash run)
     quality  E3: match with the no-crash reference per (condition, g), mean +- CI over prompts.
+    paired   E2/E4: ours vs each baseline on the SAME crash. Runs with the same seed send the same
+             prompts at the same times and kill at the same moment, so the same requests are hit
+             under every policy. Compares them pair by pair. The honest unit is the CRASH (one per
+             seed): requests hit by one crash share that crash and are not independent.
 
 USAGE
     python -m ftserve.analyze bench results/lab/2026-11-30_e1_s*.csv --tag 2026-11-30_e1
     python -m ftserve.analyze crash results/lab/2026-12-01_crash_*.csv --tag 2026-12-01_e2
     python -m ftserve.analyze compare results/lab/A.tokens.jsonl results/lab/B.tokens.jsonl --csv results/lab/A.csv
     python -m ftserve.analyze quality results/lab/2026-12-02_e3_s1.csv --tag 2026-12-02_e3
+    python -m ftserve.analyze paired results/lab/2026-11-27_e2_*_s?.csv --ours backup --tag 2026-11-27_e2
 """
 
 import argparse
 import csv
 import json
+import math
 import os
 import statistics
 import sys
@@ -193,22 +199,111 @@ def cmd_quality(a):
     write(out_path(a.csvs[0], a.tag, "summary"), out)
 
 
+# ---------- E2 / E4: paired comparison on the same crash ----------
+
+def sign_test(wins, n):
+    """Two-sided exact sign test: chance of a split at least this uneven if both policies were
+    equally likely to win each pair (ties dropped before calling). Binomial(n, 0.5)."""
+    if n == 0:
+        return None
+    k = max(wins, n - wins)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n)
+
+
+def hit_requests(path):
+    """{req_id: row} of the requests interrupted by the crash in one run."""
+    return {x["req_id"]: x for x in read(path) if x["interrupted"] == "1" and num(x["stall_s"]) is not None}
+
+
+def cmd_paired(a):
+    runs = {}                                    # (label, seed) -> (path, meta)
+    for p in a.csvs:
+        meta = json.load(open(p[:-4] + ".meta.json", encoding="utf-8"))
+        if meta["settings"].get("kill_worker") is None:
+            continue                             # no-crash reference: nothing to pair
+        key = (label(meta), meta["settings"]["seed"])
+        if key in runs:
+            sys.exit(f"two runs with label {key[0]} and seed {key[1]}: {runs[key][0]} and {p}")
+        runs[key] = (p, meta)
+    seeds = sorted({s for lab, s in runs if lab == a.ours})
+    if not seeds:
+        sys.exit(f"no crash run with label '{a.ours}' among the inputs")
+    baselines = sorted({lab for lab, _ in runs if lab != a.ours})
+    per_req, summary = [], []
+    for base in baselines:
+        crash_diffs, crash_ratios, req_wins, req_n, crash_wins, crash_n = [], [], 0, 0, 0, 0
+        problems = 0
+        for s in seeds:
+            if (base, s) not in runs:
+                continue
+            (po, mo), (pb, mb) = runs[(a.ours, s)], runs[(base, s)]
+            ko = next((e["t"] for e in mo["events"] if e["event"] == "kill"), None)
+            kb = next((e["t"] for e in mb["events"] if e["event"] == "kill"), None)
+            ho, hb = hit_requests(po), hit_requests(pb)
+            both = sorted(set(ho) & set(hb), key=int)
+            # a pair is only fair if it is the same request: same prompt length, killed at the same time
+            problems += len(set(ho) ^ set(hb)) + sum(ho[i]["prompt_tokens"] != hb[i]["prompt_tokens"] for i in both)
+            if ko is None or kb is None or abs(ko - kb) > 1.0:
+                problems += 1
+            for i in both:
+                so, sb = float(ho[i]["stall_s"]), float(hb[i]["stall_s"])
+                per_req.append({"ours": a.ours, "baseline": base, "seed": s, "req_id": int(i),
+                                "prompt_tokens": int(ho[i]["prompt_tokens"]),
+                                "g_ours": ho[i]["g_at_fail"], "g_baseline": hb[i]["g_at_fail"],
+                                "stall_ours_s": so, "stall_baseline_s": sb, "diff_s": r(sb - so, 4)})
+                if so != sb:
+                    req_n += 1
+                    req_wins += so < sb
+            if both:
+                mo_ = statistics.fmean(float(ho[i]["stall_s"]) for i in both)
+                mb_ = statistics.fmean(float(hb[i]["stall_s"]) for i in both)
+                crash_diffs.append(mb_ - mo_)
+                crash_ratios.append(mb_ / mo_ if mo_ > 0 else None)
+                if mo_ != mb_:
+                    crash_n += 1
+                    crash_wins += mo_ < mb_
+        if not crash_diffs:
+            continue
+        dm, dci = mean_ci(crash_diffs)
+        ratios = [x for x in crash_ratios if x]
+        summary.append({"ours": a.ours, "baseline": base, "crashes": len(crash_diffs),
+                        "hit_requests": sum(1 for x in per_req if x["baseline"] == base),
+                        "ours_faster_crashes": f"{crash_wins}/{crash_n}",
+                        "sign_p_crashes": r(sign_test(crash_wins, crash_n), 4),
+                        "ours_faster_requests": f"{req_wins}/{req_n}",
+                        "sign_p_requests_not_independent": r(sign_test(req_wins, req_n), 4),
+                        "stall_saved_per_crash_s": r(dm, 4), "stall_saved_ci95_s": r(dci, 4),
+                        "baseline_over_ours_mean": r(statistics.fmean(ratios), 2) if ratios else None,
+                        "pairing_problems": problems})
+    for x in summary:
+        print(f"{x['ours']} vs {x['baseline']:16s}: faster on {x['ours_faster_crashes']} crashes "
+              f"(sign test p = {x['sign_p_crashes']}), {x['ours_faster_requests']} hit requests; "
+              f"saves {x['stall_saved_per_crash_s']} +- {x['stall_saved_ci95_s']} s per crash; "
+              f"pairing problems {x['pairing_problems']}")
+    print("p over crashes is the honest test; requests hit by the same crash are not independent")
+    write(out_path(a.csvs[0], a.tag, "paired_requests"), per_req)
+    write(out_path(a.csvs[0], a.tag, "paired_summary"), summary)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("bench", "crash", "quality"):
+    for name in ("bench", "crash", "quality", "paired"):
         p = sub.add_parser(name)
         p.add_argument("csvs", nargs="+")
         p.add_argument("--tag", required=True)
         if name == "crash":
             p.add_argument("--slo-ttft", type=float, default=2.0)
             p.add_argument("--slo-gap", type=float, default=1.0)
+        if name == "paired":
+            p.add_argument("--ours", default="backup", help="label of our policy (as in the crash summary)")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
     c.add_argument("--csv", help="the CSV of run a, to report interrupted requests separately")
     a = ap.parse_args()
-    {"bench": cmd_bench, "crash": cmd_crash, "compare": cmd_compare, "quality": cmd_quality}[a.cmd](a)
+    {"bench": cmd_bench, "crash": cmd_crash, "compare": cmd_compare, "quality": cmd_quality,
+     "paired": cmd_paired}[a.cmd](a)
 
 
 if __name__ == "__main__":

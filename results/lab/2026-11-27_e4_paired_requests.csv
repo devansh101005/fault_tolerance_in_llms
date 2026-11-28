@@ -1,0 +1,11 @@
+ours,baseline,seed,req_id,prompt_tokens,g_ours,g_baseline,stall_ours_s,stall_baseline_s,diff_s
+backup_coldrestart,recompute_coldrestart,1,58,2048,221,216,32.6948,32.9236,0.2288
+backup_coldrestart,recompute_coldrestart,1,59,4096,177,174,32.6946,32.5774,-0.1172
+backup_coldrestart,recompute_coldrestart,1,60,1024,177,174,32.6944,32.5772,-0.1172
+backup_coldrestart,recompute_coldrestart,1,61,1024,171,167,32.6944,32.5771,-0.1173
+backup_coldrestart,recompute_coldrestart,1,62,1024,84,80,32.6956,32.9237,0.2281
+backup_coldrestart,recompute_coldrestart,1,63,1024,1,1,32.6955,32.9236,0.2281
+backup_coldrestart,recompute_coldrestart,2,44,1024,33,31,37.5835,35.0951,-2.4884
+backup_coldrestart,recompute_coldrestart,2,45,4096,1,1,37.5836,35.0952,-2.4884
+backup_coldrestart,recompute_coldrestart,3,51,2048,162,158,32.4211,33.1198,0.6987
+backup_coldrestart,recompute_coldrestart,3,52,4096,1,1,32.421,33.1147,0.6937

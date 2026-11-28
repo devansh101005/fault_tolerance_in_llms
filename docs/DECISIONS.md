@@ -173,3 +173,43 @@ Format: **D-NN — Title** · date · status (Active / Superseded by D-xx)
   laptop against fake servers (15 tests) except the connector itself, which needs vLLM (lab step E0).
 - **Alternatives:** NIXL P/D (real GPU-to-GPU hand-off; install + WSL risk → optional extra);
   LMCache with a remote store (LRU, no guarantee, per-instance servers in P/D mode — 23 Nov check).
+
+### D-13 — How Phase-1 results are judged and what the lab day changed in the setup
+2026-11-28 · Active (written on the laptop from the 27 Nov lab LOG entries; Devansh asked for it)
+- **Context:** On the 27 Nov lab day (LOG entries 15:10–18:43, summary `docs/LAB_DAY_2026-11-27.md`)
+  several setup choices had to change, and two ways of judging results turned out to be wrong.
+- **Decision:**
+  1. **Quality is judged against the recompute control, not against 1.0** (changes G1 in PLAN §3).
+     Greedy output after a crash differs from the no-crash output even with NO backup: the g generated
+     tokens are recomputed in one pass instead of one by one, and greedy decoding flips at near-ties
+     (diagnosis `results/lab/2026-11-27_e0diag.csv`: same path twice 10/10 identical; every divergence at
+     a top-1/top-2 gap of 0–0.125). So "match ≈ 1.0" is impossible for any method; the question is
+     "does the backup change the output MORE than recomputing?" (`analyze.py quality`, `vs_recompute`).
+  2. **E2 ran in reduced form:** fallback **F2** sizes (`--max-len 4352`, prompts 1K–4K; 8K prompts
+     overloaded the GPU with 3 instances) and **F4** configs (5 of 11). Link speed and split restore
+     are covered without load by E1. The report's setup section must say this.
+  3. **Serving setup fixes kept for all later runs:** fixed KV size per instance for 3 instances
+     (`--kv-cache-memory-bytes`, WSL memory profiling counted other instances); chunked prefill off
+     (`--no-enable-chunked-prefill`, otherwise prompts were split and not backed up); a failed backup
+     write never stops serving and a half-written backup is never marked complete; restarted
+     instances keep the repo on PYTHONPATH.
+  4. **E2 is analysed pair by pair** (`analyze.py paired`): with the same seed, every policy is hit by
+     the same crash on the same requests, so ours vs a baseline is compared on the same requests.
+     The unit of the test is the **crash** (one per seed), not the request — requests hit by one crash
+     are not independent. 27 Nov: backup faster than recompute and than retry_prefill on 3/3 crashes
+     (sign test p = 0.25) and 10/10 hit requests (`results/lab/2026-11-27_e2_paired_summary.csv`).
+     → More seeds are needed for a significant result (lab prompt of 28 Nov: seeds 4–9).
+  5. **E2/E4 figures show every run as a point** (mean as a line, same-seed points joined) instead of
+     mean ± t-CI bars, which go below 0 with 3 runs.
+  6. **Simulator: measured load floor.** The 27 Nov model scaled 8-bit load time by 34/64 and ignored
+     converting 8-bit back to fp16, so it was optimistic for 8-bit at fast links (16K, 25 Gbit/s:
+     model 103.9 vs measured 298.15 ms). `sim/recovery_sim.py --loadcost` now adds the measured local
+     cost C(n) from E1 (rows with no emulated link) as a floor; `validate` compares the model with every
+     E1 row not used for calibration (`results/sim/2026-11-28_validate_e1_1.5b.csv`).
+- **Why:** each change follows a measured cause in LOG.md; none of them changes a measured number.
+  Result over the 246 E1 rows not used for calibration: median |error| 9.5 % → **5.3 %**; 8-bit rows with
+  n ≥ 4K (g = 32): 31.6 % → **3.7 %** (max 80.6 → 12.9 %).
+- **Still open:** the fixed overhead O (24 ms, from the 5 Oct data) is too large for E1's short prompts,
+  so the model is up to 60 % high at n ≤ 2K (10–20 ms in absolute terms); g = 512 rows up to 40 % low
+  (the cost of 512 extra tokens is extrapolated from g = 32); fp16 "all at once" rows at fast links up to
+  30 % low; 32K rows are extrapolated beyond the measured 16K. S1 numbers stay labelled **model**.
