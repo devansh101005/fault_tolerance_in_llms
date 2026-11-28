@@ -1535,3 +1535,7 @@ planning chats, so their times are approximate.
 - **Files changed:** `ftserve/run_lab.sh`, `ftserve/plots.py`, `ftserve/kvstore.py`, `LOG.md`.
 - **Next:** lab: `E2_SKIP_ANALYSIS=1 … E2_TAGS='retry_prefill_10g backup_10g' SEEDS='4 5 6 7 8 9' bash ftserve/run_lab.sh e2`,
   then `bash ftserve/run_lab.sh e2_final` (prompt given in chat).
+
+### 2026-11-28 16:59 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Devansh (told Claude) | type: DECISION
+- **What:** One-time exception to the git rule (CLAUDE.md §4), for 28 Nov only: Claude may commit AND push (a) a test file `lab/push_test_2026-11-28.txt` and (b) the results of the "10 Gbit/s E2 seeds 4–9 + e2_final" task, fixing errors if any. Devansh cached his GitHub login in memory (`git config --global credential.helper 'cache --timeout=21600'` + `git push`, typed by him); no token is stored on disk. The rule applies again after this task.
+- **Files changed:** lab/push_test_2026-11-28.txt, LOG.md
