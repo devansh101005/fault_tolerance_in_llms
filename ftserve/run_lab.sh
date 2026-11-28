@@ -90,6 +90,9 @@ e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; ever
       if [ "$tag" != ref ]; then python lab/workers.py restart --launch $L --worker 1; fi
     done
   done
+  # E2_SKIP_ANALYSIS=1: runs only (e.g. extra configs on a day that already has an E2 summary, which
+  # `analyze crash` would overwrite; no ref run that day for `compare`) -- analyse by hand, see LOG.md
+  if [ -n "${E2_SKIP_ANALYSIS:-}" ]; then return 0; fi
   python -m ftserve.analyze crash results/lab/${D}_e2_*_s?.csv --tag ${D}_e2
   for s in $SEEDS; do   # do restored requests produce the same tokens as the no-crash run?
     for c in backup backup_int8_lw recompute retry_prefill; do

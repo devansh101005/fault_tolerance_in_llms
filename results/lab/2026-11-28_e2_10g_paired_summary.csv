@@ -1,0 +1,6 @@
+ours,baseline,crashes,hit_requests,ours_faster_crashes,sign_p_crashes,ours_faster_requests,sign_p_requests_not_independent,stall_saved_per_crash_s,stall_saved_ci95_s,baseline_over_ours_mean,pairing_problems
+backup_10gbps,backup,3,10,0/3,0.25,0/10,0.002,-0.1905,0.3615,0.52,1
+backup_10gbps,backup_int8_lw,3,10,1/3,1.0,6/10,0.7539,-0.0997,0.4173,0.77,1
+backup_10gbps,recompute,3,10,3/3,0.25,7/10,0.3438,0.1825,0.1368,1.6,1
+backup_10gbps,retry_prefill,3,10,3/3,0.25,10/10,0.002,0.1697,0.3132,1.76,1
+backup_10gbps,retry_prefill_10gbps,3,10,3/3,0.25,10/10,0.002,0.1932,0.3112,1.79,1
