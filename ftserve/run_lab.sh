@@ -75,6 +75,15 @@ e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; ever
       tag=${c%%|*}; args=${c#*|}
       # E2_TAGS="ref recompute ..." runs only those configs (fallback F4 in PLAN.md); unset = all 11
       if [ -n "${E2_TAGS:-}" ] && [[ " $E2_TAGS " != *" $tag "* ]]; then continue; fi
+      # E2_WARMUP=<seconds>: before each ref run, a short run at the same load so the ref run does not
+      # start on cold (freshly started / just restarted) instances -- 27 Nov the ref SLO share was the
+      # lowest (0.841). Other seed (1000+s), so its prompts cannot hit the prefill prefix cache in the
+      # ref run; output to lab/runs/, not results/. Unset/0 = no warm-up (as on 27 Nov).
+      if [ "$tag" = ref ] && [ "${E2_WARMUP:-0}" != 0 ]; then
+        python -m ftserve.pd_loadgen --launch $L --run-id ${D}_e2_warmup_s$s --policy backup \
+            --rate 1 --duration $E2_WARMUP --lengths $LENGTHS --max-tokens 256 --seed $((1000 + s)) \
+            --out lab/runs/e2_warmup
+      fi
       kill=""
       if [ "$tag" != ref ]; then kill="--kill-worker 1 --kill-at 60"; fi
       python -m ftserve.pd_loadgen --launch $L --run-id ${D}_e2_${tag}_s$s $args $COMMON $kill --seed $s

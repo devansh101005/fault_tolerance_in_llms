@@ -1,0 +1,108 @@
+seed 1 backup vs ref:
+all         : 115/121 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+seed 1 backup_int8_lw vs ref:
+all         : 115/121 requests produced identical tokens
+interrupted : 5/6 requests produced identical tokens
+seed 1 recompute vs ref:
+all         : 114/121 requests produced identical tokens
+interrupted : 5/6 requests produced identical tokens
+seed 1 retry_prefill vs ref:
+all         : 115/121 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+seed 2 backup vs ref:
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+seed 2 backup_int8_lw vs ref:
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+seed 2 recompute vs ref:
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+seed 2 retry_prefill vs ref:
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+seed 3 backup vs ref:
+all         : 97/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 3 backup_int8_lw vs ref:
+all         : 97/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 3 recompute vs ref:
+all         : 96/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 3 retry_prefill vs ref:
+all         : 97/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 4 backup vs ref:
+all         : 118/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+seed 4 backup_int8_lw vs ref:
+all         : 120/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+seed 4 recompute vs ref:
+all         : 118/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+seed 4 retry_prefill vs ref:
+all         : 120/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+seed 5 backup vs ref:
+all         : 102/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 5 backup_int8_lw vs ref:
+all         : 103/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 5 recompute vs ref:
+all         : 103/109 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+seed 5 retry_prefill vs ref:
+all         : 104/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 6 backup vs ref:
+all         : 110/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+seed 6 backup_int8_lw vs ref:
+all         : 110/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+seed 6 recompute vs ref:
+all         : 111/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+seed 6 retry_prefill vs ref:
+all         : 110/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+seed 7 backup vs ref:
+all         : 138/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 7 backup_int8_lw vs ref:
+all         : 138/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 7 recompute vs ref:
+all         : 139/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 7 retry_prefill vs ref:
+all         : 140/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+seed 8 backup vs ref:
+all         : 115/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+seed 8 backup_int8_lw vs ref:
+all         : 116/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+seed 8 recompute vs ref:
+all         : 114/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+seed 8 retry_prefill vs ref:
+all         : 115/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+seed 9 backup vs ref:
+all         : 121/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 9 backup_int8_lw vs ref:
+all         : 122/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 9 recompute vs ref:
+all         : 121/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+seed 9 retry_prefill vs ref:
+all         : 123/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens

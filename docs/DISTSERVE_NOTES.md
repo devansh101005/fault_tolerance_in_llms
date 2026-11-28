@@ -7,6 +7,22 @@ Peking University, StepFun, UC San Diego.
 `usenix.org/conference/osdi24/presentation/zhong-yinmin` exists (HTTP 200, checked 12 Oct 2026).
 **Code:** https://github.com/LLMServe/DistServe. Apache-2.0, 841 stars, last push 2025-04-06, not
 archived (GitHub API, 12 Oct 2026).
+Re-checked 28 Nov 2026 (GitHub API + README on `main`): 848 stars, last push still 2025-04-06, not archived.
+
+**Why we do not run DistServe's own code (README checked 28 Nov 2026; paper sections as below):**
+- **Needs ≥ 2 GPUs:** README: "DistServe requires at least two GPUs to play with." Our lab allots 1 × RTX A4000
+  16 GB. §7 also says that with "only a few or even a single GPU" it "struggles or even fails" to adjust parallelism.
+- **Models:** README lists GPT-2, OPT and LLaMA2 only. Our experiments use Qwen2.5 (not supported). Smallest
+  LLaMA2 is 7B (≈13.5 GB in fp16 `[UNVERIFIED: our estimate, 2 bytes × ~6.7B params]`), too big for two instances on
+  16 GB; OPT is limited to 2,048 tokens (§6.1 footnote), so 16K-token tests are impossible.
+- **Engine:** execution backend is SwiftTransformer (C++/CUDA; 8.1K lines C++/CUDA + 6.5K Python, §5), built with
+  conda + cmake, workers on Ray. Adding a KV backup means changing that C++ engine; on vLLM it is one Python
+  connector file (`ftserve/backup_connector.py`, D-12).
+- **Build risk:** unmaintained since Apr 2025; building it on our WSL2 / driver 596.71 (CUDA 13.2) was **not tried**
+  `[UNVERIFIED whether it builds]`.
+- **What we say:** we implement the DistServe *architecture* (separate prefill and decode instances, KV hand-off) on
+  vLLM 0.31.0's prefill/decode disaggregation, and add fault tolerance as a KV connector. Claims are about the
+  architecture, not DistServe's code.
 
 > **Checked 12 Oct 2026** by Claude against the arXiv v3 text (6 Jun 2024) by searching the text directly.
 > Section numbers follow arXiv v3. `[CHECK]` means the OSDI camera-ready may number sections

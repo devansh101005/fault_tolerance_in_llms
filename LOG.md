@@ -1454,3 +1454,36 @@ planning chats, so their times are approximate.
   holds for the **backup_fp16 / backup_int8** layer-by-layer rows (g = 32, link 1/10/25 Gbit/s: −1.2 … +0.5 %).
   The **split** rows at 16K are off by −12.2 % (10 Gbit/s, load 75 %) to −1.1 % (`results/sim/2026-11-28_validate_e1_1.5b.csv`).
 - **Files changed:** `LOG.md`
+
+### 2026-11-28 13:45 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: NOTE
+- **What:** E2 extra seeds (lab prompt of 28 Nov) NOT started: GPU 0 busy with another user's job. Checked DistServe code availability and why we do not run it; added to docs/DISTSERVE_NOTES.md.
+- **Command(s):** `nvidia-smi`; Windows `quser.exe`, PowerShell `Get-Counter "\GPU Process Memory(*)\Dedicated Usage"`, `tasklist.exe /FI "PID eq 18488"` (read-only); `curl https://api.github.com/repos/LLMServe/DistServe` and its README.
+- **Result:** GPU 0: 3,363 MiB at 13:00 → 9,695 MiB at 13:45, all from one `python.exe` (PID 18488) in Windows session 2 = user `dc163` (disconnected, logged on 27 Nov 22:09). Not ours, not touched. E2 needs ~14.1 GB (27 Nov max 14,103 MiB) → does not fit. Today is Saturday (outside the Mon–Fri 3–5 PM slot). DistServe repo: Apache-2.0, 848 stars, last push 2025-04-06; README: "requires at least two GPUs", supports GPT-2/OPT/LLaMA2 only, SwiftTransformer C++ backend.
+- **Files changed:** docs/DISTSERVE_NOTES.md (code-availability + "why not DistServe's code" block), LOG.md
+- **Next:** start E2 seeds 4–9 (with warm-up) once GPU 0 is near 0 MiB and Devansh confirms.
+
+### 2026-11-28 14:22 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: CORRECTION
+- **What:** Corrects the entry above headed "2026-11-28 13:45": it was written at 14:22, and its last GPU reading (9,695 MiB) was taken at ~14:20, not 13:45.
+
+### 2026-11-28 15:55 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** E2 extra seeds 4–9 (lab prompt of 28 Nov), same setup as 27 Nov (F2 sizes, F4 configs), plus a 20 s warm-up before each ref run; then all 9 seeds (27 Nov s1–3 + today s4–9) analysed together. GPU 0 became free at ~14:33 (the other user's PID 18488 had ended; see 13:45 entry). Run started 14:35, ended ~15:51.
+- **Code change:** `ftserve/run_lab.sh` e2: optional `E2_WARMUP=<s>`: before each ref run, `pd_loadgen --policy backup` for that many seconds at the same load, seed 1000+s (different prompts, so the ref prompts cannot be in the prefill prefix cache), `--out lab/runs/e2_warmup`. Unset = as on 27 Nov. Checked: `bash -n`, 21 unit tests OK, warm-up command on mock servers.
+- **Command(s):** (tmux session `e2`; `nvidia-smi` before launch: 0 MiB → `lab/runs/2026-11-28_e2_nvsmi_before.txt`)
+  `E2_WARMUP=20 E2_MAXLEN=4352 E2_LENGTHS=1024,2048,4096 E2_TAGS='ref recompute retry_prefill backup backup_int8_lw' SEEDS='4 5 6 7 8 9' bash ftserve/run_lab.sh e2 2>&1 | tee lab/runs/2026-11-28_e2.log`
+  GPU log: `nvidia-smi --query-gpu=timestamp,memory.used,utilization.gpu --format=csv -l 5 > results/lab/2026-11-28_e2_gpumem.csv`
+  Analysis: `python -m ftserve.analyze crash results/lab/2026-11-2[78]_e2_*_s?.csv --tag 2026-11-28_e2_all`;
+  `python -m ftserve.analyze paired --ours backup results/lab/2026-11-2[78]_e2_*_s?.csv --tag 2026-11-28_e2_all`;
+  `analyze compare <ref>.tokens.jsonl <policy>.tokens.jsonl --csv <policy>.csv` for every seed 1–9 × 4 policies → `results/lab/2026-11-28_e2_all_compare.txt`;
+  `python -m ftserve.plots crash results/lab/2026-11-28_e2_all_summary.csv --out figures/2026-11-28_e2_all`
+- **Versions:** git c22e78b + uncommitted run_lab.sh warm-up change; vLLM 0.31.0, torch 2.13.0, Python 3.12.15, driver 596.71, RTX A4000 (from the .meta.json files).
+- **Result (today's 30 runs):** exit 0; every request `ok` in every run (109–143 requests per run); 3–8 hit requests per crash; 0 "NOT backed up/NOT saved" warnings in the prefill log; GPU max 14,403 MiB; 6 warm-up runs all ok (`lab/runs/e2_warmup/`).
+- **Result (all 9 seeds, `results/lab/2026-11-28_e2_all_{summary,paired_summary}.csv`):**
+  - Mean stall of hit requests: backup 0.2929 ± 0.1643 s; backup_int8_lw 0.3771 ± 0.1756 s; recompute 1.0833 ± 0.5713 s; retry_prefill 1.4332 ± 1.0417 s.
+  - **Paired (unit = crash):** backup faster than recompute on **9/9 crashes, sign test p = 0.0039**, 38/39 hit requests, saves 0.7146 ± 0.3667 s per crash (baseline/ours mean ratio 3.53); vs retry_prefill 9/9, p = 0.0039, 39/39, saves 1.1224 ± 0.94 s (ratio 5.1); vs backup_int8_lw 9/9, p = 0.0039, 39/39, saves 0.084 ± 0.0533 s (ratio 1.37). → The 27 Nov "trend" (3/3, p = 0.25) is now significant.
+  - Backup store peak: backup 2,060.68 MB, backup_int8_lw 1,020.15 MB, recompute 571.70 MB, retry_prefill 710.38 MB.
+  - SLO share: backup 0.8249, int8_lw 0.8408, retry_prefill 0.8168, recompute 0.8007, **no-crash ref 0.7332** (lowest again).
+  - Tokens vs no-crash ref (`2026-11-28_e2_all_compare.txt`): hit requests identical backup 41/42, int8_lw 40/42, recompute 41/43, retry_prefill 41/42. All requests ~96–97 % identical for every policy (also non-hit ones differ at ~3–4 %: batch composition changes greedy near-ties, as in D-13 point 1).
+  - Pairing problems 6–7 per baseline, all in seeds 4–6: kill times identical (60.000–60.001 s), but neighbouring requests swap which decode instance they were routed to (e.g. seed 4: req 57 hit in backup, req 56 in recompute). `paired` compares only requests hit in both runs.
+- **Surprise (explained, checked):** the warm-up did NOT fix the low ref SLO share. Prefix cache is not the cause (prefill log "Prefix cache hit rate" 0.0–0.9 % in every run). Cause: **all 3 instances share one GPU.** TTFT before 55 s is the same in all runs (mean over 9 seeds: ref 1.377 s, recompute 1.343 s, backup 1.363 s); after 65 s it drops to 0.918 / 0.927 s in crash runs (decode 1 is dead, prefill gets more GPU) but is 1.624 s in ref. → On this single-GPU setup, SLO share of crash runs vs the no-crash ref is NOT a fair comparison (a crash frees GPU time for prefill); comparisons between crash policies are fair (same crash). Say this in the report's limitations. The 27 Nov `[UNVERIFIED]` "cold start" guess in docs/LAB_DAY_2026-11-27.md §2.5 is wrong; this entry replaces it.
+- **Files changed:** ftserve/run_lab.sh, LOG.md; new results `results/lab/2026-11-28_e2_{ref,recompute,retry_prefill,backup,backup_int8_lw}_s{4..9}.{csv,tokens.jsonl,timeline.csv,meta.json}`, `results/lab/2026-11-28_e2_{runs,summary}.csv` (script's own summary of seeds 4–9), `results/lab/2026-11-28_e2_all_{runs,summary,paired_requests,paired_summary}.csv`, `results/lab/2026-11-28_e2_all_compare.txt`, `results/lab/2026-11-28_e2_gpumem.csv`; figures `figures/2026-11-28_e2_all_{stall_mean_s,slo_share}.png`; warm-up outputs in `lab/runs/e2_warmup/` (not results).
+- **Next:** step 4 (backup_10g, retry_prefill_10g, seeds 1–3) only if Devansh wants it (~25 min). Laptop: report E2 with the paired result + the single-GPU SLO caveat.
