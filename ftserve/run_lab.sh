@@ -4,6 +4,7 @@
 #     source ~/venvs/csd493/bin/activate
 #     bash ftserve/run_lab.sh e0            # smoke test: MUST pass before anything else
 #     bash ftserve/run_lab.sh e1 | e2 | e3 | e4
+#     bash ftserve/run_lab.sh e2_final      # analysis only: all E2 runs of every day, paired by seed
 # Each function: launch our instances -> run -> stop them (only our own PIDs) -> print nvidia-smi.
 # Results go to results/lab/<date>_<tag>*; nothing is overwritten (scripts refuse).
 # GPU memory shares are for the RTX A4000 16 GB; if a launch fails with "not enough memory",
@@ -100,6 +101,44 @@ e2() {  # end-to-end crash under load: P + 2 decode; kill decode 1 at 60 s; ever
           results/lab/${D}_e2_${c}_s$s.tokens.jsonl --csv results/lab/${D}_e2_${c}_s$s.csv
     done
   done
+}
+
+e2_final() {  # ONE analysis over all E2 crash runs of every day (no GPU needed): the report's source
+  # Same seed = same prompts, same arrival times, same kill time (pd_loadgen --seed), so runs from
+  # different days / launches are paired by seed (analyze.py paired, D-13). Uses only files directly in
+  # results/lab/ (the failed first attempt sits in a subfolder and is never used). Refuses if two runs
+  # exist for the same config and seed -- then decide in LOG.md which one counts.
+  T=${E2_FINAL_TAG:-${D}_e2_final}
+  CONFIGS=${E2_FINAL_CONFIGS:-"ref recompute retry_prefill backup backup_int8_lw retry_prefill_10g backup_10g"}
+  files=()
+  for c in $CONFIGS; do
+    n=0
+    for s in 1 2 3 4 5 6 7 8 9; do
+      m=( results/lab/20??-??-??_e2_${c}_s$s.csv )
+      if [ ! -e "${m[0]}" ]; then continue; fi
+      if [ ${#m[@]} -gt 1 ]; then echo "two runs for $c seed $s: ${m[*]} -- keep one (LOG.md)"; exit 1; fi
+      files+=( "${m[0]}" ); n=$((n + 1))
+    done
+    echo "$c: $n seeds"
+  done
+  python -m ftserve.analyze crash "${files[@]}" --tag $T
+  python -m ftserve.analyze paired "${files[@]}" --ours backup --tag ${T}_local
+  if [[ " $CONFIGS " == *" backup_10g "* ]]; then
+    python -m ftserve.analyze paired "${files[@]}" --ours backup_10gbps --tag ${T}_10g
+  fi
+  # same tokens as the no-crash run of the same seed? (one line per config and seed)
+  for s in 1 2 3 4 5 6 7 8 9; do
+    ref=( results/lab/20??-??-??_e2_ref_s$s.tokens.jsonl )
+    if [ ! -e "${ref[0]}" ]; then continue; fi
+    for c in $CONFIGS; do
+      if [ "$c" = ref ]; then continue; fi
+      run=( results/lab/20??-??-??_e2_${c}_s$s.csv )
+      if [ ! -e "${run[0]}" ]; then continue; fi
+      echo "== $c seed $s (vs ${ref[0]##*/})"
+      python -m ftserve.analyze compare "${ref[0]}" "${run[0]%.csv}.tokens.jsonl" --csv "${run[0]}"
+    done
+  done | tee results/lab/${T}_compare.txt
+  python -m ftserve.plots crash results/lab/${T}_summary.csv --out figures/$T
 }
 
 e3() {  # does an 8-bit backup change the output? real text, greedy decoding

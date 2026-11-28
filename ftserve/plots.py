@@ -199,13 +199,15 @@ def cmd_crash(a):
                 pts.sort()
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], color=GRID, linewidth=1, zorder=1)
             ax.set_ylim(0, 1.02 if metric.endswith("share") else ax.get_ylim()[1] * 1.06)
-            ax.set_title(f"points = runs (seeds), line = mean, n = {len(by_seed)} seeds", fontsize=8, color=TEXT)
+            ax.set_title("points = runs (one per seed), line = mean; same-seed runs joined", fontsize=8, color=TEXT)
+            counts = {lab: sum(1 for x in runs if x["label"] == lab and num(x[metric]) is not None) for lab in labels}
         else:
             for i, lab in enumerate(labels):
                 x = next(x for x in rows if x["label"] == lab)
                 ax.bar(i, num(x[metric]) or 0, yerr=num(x[metric + "_ci95"]) or 0,
                        color=STYLE[style_of(lab)][0], width=0.6, capsize=3, edgecolor="white", linewidth=2)
-        ax.set_xticks(range(len(labels)), [pretty(lab) for lab in labels], fontsize=8)
+        ax.set_xticks(range(len(labels)), [pretty(lab) + (f"\n(n = {counts[lab]})" if runs else "")
+                                           for lab in labels], fontsize=8)
         ax.set_xlim(-0.6, len(labels) - 0.3)
         axes(ax, "", ylabel)
         save(fig, a.out, metric)

@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import time
 
 COMPLETE = "COMPLETE"
@@ -140,21 +141,49 @@ def delete_backups(store, token_ids, block_size):
 
 
 def log_load(store, record):
-    """Append one load record (written by the decode side, read by the benchmarks)."""
-    record = dict(record, t=time.time())
-    with open(os.path.join(store, LOADS), "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(record) + "\n")
+    """Append one load record (written by the decode side, read by the benchmarks).
+    Several decode processes append to the same file, so each append holds a lock on the file.
+    Why: on Windows (laptop tests) an append is not atomic -- on 28 Nov two fake decode servers wrote
+    at the same offset and one record was lost (the test then failed). On Linux (the lab) O_APPEND is
+    already atomic; the lock costs microseconds there."""
+    line = (json.dumps(dict(record, t=time.time())) + "\n").encode("utf-8")
+    fd = os.open(os.path.join(store, LOADS), os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+    try:
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)       # lock byte 0 = one writer at a time
+            try:
+                os.lseek(fd, 0, os.SEEK_END)
+                os.write(fd, line)
+            finally:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                os.write(fd, line)
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
 
 
 def find_load(store, tag):
-    """The last load record with this ft_tag, or None."""
+    """The last load record with this ft_tag, or None. A damaged line is skipped with a warning:
+    that can only make a check fail (record not found), never make a wrong record count."""
     try:
         with open(os.path.join(store, LOADS), encoding="utf-8") as fh:
             lines = fh.readlines()
     except FileNotFoundError:
         return None
     for line in reversed(lines):
-        rec = json.loads(line)
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            print(f"warning: damaged line in {LOADS} skipped: {line[:80]!r}", file=sys.stderr)
+            continue
         if rec.get("tag") == tag:
             return rec
     return None

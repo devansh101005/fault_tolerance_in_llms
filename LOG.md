@@ -1507,3 +1507,31 @@ planning chats, so their times are approximate.
   - Store peak per run identical to the 27 Nov backup runs (2187.62 / 1921.35 / 1564.47 MB): same prompts, and backups are held until the request ends; stalls differ, so the runs are not copies.
 - **Files changed:** ftserve/run_lab.sh, LOG.md; new `results/lab/2026-11-28_e2_{backup_10g,retry_prefill_10g}_s{1,2,3}.{csv,tokens.jsonl,timeline.csv,meta.json}`, `results/lab/2026-11-28_e2_10g_{runs,summary,paired_requests,paired_summary}.csv`, `results/lab/2026-11-28_e2_10g_compare.txt`, `results/lab/2026-11-28_e2_10g_gpumem.csv`; figures `figures/2026-11-28_e2_10g_{stall_mean_s,slo_share}.png`.
 - **Next:** none on the GPU. For significance at 10 Gbit/s, seeds 4–9 of the two 10g configs (~35 min) — only if Devansh asks.
+
+
+### 2026-11-28 16:42 | machine: laptop | by: Claude | type: CODE
+- **What:** Prepared the optional lab step "E2 at emulated 10 Gbit/s, seeds 4–9" (Devansh asked) and one combined
+  E2 analysis for the report; fixed a flaky laptop test found while testing. Git `05682fb` + changes below.
+- **Changes:**
+  - `ftserve/run_lab.sh`: new `e2_final` (no GPU): collects every E2 crash run of every day directly in
+    `results/lab/` (configs ref, recompute, retry_prefill, backup, backup_int8_lw, retry_prefill_10g, backup_10g;
+    seeds 1–9), refuses if a config/seed has two runs, then `analyze crash` (tag `<date>_e2_final`), `analyze paired`
+    with ours = backup (`…_local`) and ours = backup_10gbps (`…_10g`), `compare` vs the same seed's ref
+    (`…_compare.txt`), `plots crash`. Runs from different days pair by seed (same prompts, arrivals, kill time; D-13).
+  - `ftserve/plots.py` crash: each policy's run count `(n = k)` under its label (title no longer claims one n for all).
+  - `ftserve/kvstore.py` `log_load`: each append holds a file lock (`msvcrt` on Windows, `fcntl.flock` on Linux);
+    `find_load` skips a damaged line with a warning. **Why:** the full laptop suite failed twice
+    (`test_recompute`: JSONDecodeError; then `test_backup` / `test_retry_prefill`: record not found; the warning showed
+    the fragment `'1.4036293}
+'`): two fake decode servers appended at the same offset on Windows and one record was
+    overwritten. On Linux O_APPEND appends are atomic, and every lab check of 27–28 Nov found its load record
+    (0 rows `as_expected = 0` in E1/E3), so **no lab result is affected**. The real connector uses the same function
+    (`backup_connector.py` → `kvstore.log_load`), so the lab must re-run the unit tests after pulling.
+- **Checks:** `e2_final` tested on a COPY of the 27–28 Nov E2 files in the scratchpad (repo results untouched): it
+  reproduces `results/lab/2026-11-28_e2_all_paired_summary.csv` exactly (backup vs recompute 9/9 crashes, p = 0.0039,
+  0.7146 ± 0.3667 s saved per crash; vs retry_prefill 1.1224 ± 0.94 s) and the step-4 10 Gbit/s pairs (3/3 crashes);
+  42 compare blocks (4 local crash configs × 9 seeds + 2 × 3 seeds at 10 Gbit/s). Stress test: 8 processes × 200
+  `log_load` calls → 1,600/1,600 lines parse. Unit tests: **21 OK, three full runs in a row**.
+- **Files changed:** `ftserve/run_lab.sh`, `ftserve/plots.py`, `ftserve/kvstore.py`, `LOG.md`.
+- **Next:** lab: `E2_SKIP_ANALYSIS=1 … E2_TAGS='retry_prefill_10g backup_10g' SEEDS='4 5 6 7 8 9' bash ftserve/run_lab.sh e2`,
+  then `bash ftserve/run_lab.sh e2_final` (prompt given in chat).
