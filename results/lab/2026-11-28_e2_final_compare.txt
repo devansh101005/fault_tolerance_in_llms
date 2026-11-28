@@ -1,0 +1,162 @@
+== recompute seed 1 (vs 2026-11-27_e2_ref_s1.tokens.jsonl)
+all         : 114/121 requests produced identical tokens
+interrupted : 5/6 requests produced identical tokens
+== retry_prefill seed 1 (vs 2026-11-27_e2_ref_s1.tokens.jsonl)
+all         : 115/121 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+== backup seed 1 (vs 2026-11-27_e2_ref_s1.tokens.jsonl)
+all         : 115/121 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+== backup_int8_lw seed 1 (vs 2026-11-27_e2_ref_s1.tokens.jsonl)
+all         : 115/121 requests produced identical tokens
+interrupted : 5/6 requests produced identical tokens
+== retry_prefill_10g seed 1 (vs 2026-11-27_e2_ref_s1.tokens.jsonl)
+all         : 115/121 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+== backup_10g seed 1 (vs 2026-11-27_e2_ref_s1.tokens.jsonl)
+all         : 115/121 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+== recompute seed 2 (vs 2026-11-27_e2_ref_s2.tokens.jsonl)
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+== retry_prefill seed 2 (vs 2026-11-27_e2_ref_s2.tokens.jsonl)
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+== backup seed 2 (vs 2026-11-27_e2_ref_s2.tokens.jsonl)
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+== backup_int8_lw seed 2 (vs 2026-11-27_e2_ref_s2.tokens.jsonl)
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+== retry_prefill_10g seed 2 (vs 2026-11-27_e2_ref_s2.tokens.jsonl)
+all         : 103/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+== backup_10g seed 2 (vs 2026-11-27_e2_ref_s2.tokens.jsonl)
+all         : 102/104 requests produced identical tokens
+interrupted : 1/1 requests produced identical tokens
+== recompute seed 3 (vs 2026-11-27_e2_ref_s3.tokens.jsonl)
+all         : 96/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== retry_prefill seed 3 (vs 2026-11-27_e2_ref_s3.tokens.jsonl)
+all         : 97/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== backup seed 3 (vs 2026-11-27_e2_ref_s3.tokens.jsonl)
+all         : 97/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== backup_int8_lw seed 3 (vs 2026-11-27_e2_ref_s3.tokens.jsonl)
+all         : 97/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== retry_prefill_10g seed 3 (vs 2026-11-27_e2_ref_s3.tokens.jsonl)
+all         : 96/99 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== backup_10g seed 3 (vs 2026-11-27_e2_ref_s3.tokens.jsonl)
+all         : 97/99 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== recompute seed 4 (vs 2026-11-28_e2_ref_s4.tokens.jsonl)
+all         : 118/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+== retry_prefill seed 4 (vs 2026-11-28_e2_ref_s4.tokens.jsonl)
+all         : 120/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+== backup seed 4 (vs 2026-11-28_e2_ref_s4.tokens.jsonl)
+all         : 118/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+== backup_int8_lw seed 4 (vs 2026-11-28_e2_ref_s4.tokens.jsonl)
+all         : 120/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+== retry_prefill_10g seed 4 (vs 2026-11-28_e2_ref_s4.tokens.jsonl)
+all         : 120/124 requests produced identical tokens
+interrupted : 6/7 requests produced identical tokens
+== backup_10g seed 4 (vs 2026-11-28_e2_ref_s4.tokens.jsonl)
+all         : 118/124 requests produced identical tokens
+interrupted : 5/7 requests produced identical tokens
+== recompute seed 5 (vs 2026-11-28_e2_ref_s5.tokens.jsonl)
+all         : 103/109 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+== retry_prefill seed 5 (vs 2026-11-28_e2_ref_s5.tokens.jsonl)
+all         : 104/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== backup seed 5 (vs 2026-11-28_e2_ref_s5.tokens.jsonl)
+all         : 102/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== backup_int8_lw seed 5 (vs 2026-11-28_e2_ref_s5.tokens.jsonl)
+all         : 103/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== retry_prefill_10g seed 5 (vs 2026-11-28_e2_ref_s5.tokens.jsonl)
+all         : 104/109 requests produced identical tokens
+interrupted : 6/6 requests produced identical tokens
+== backup_10g seed 5 (vs 2026-11-28_e2_ref_s5.tokens.jsonl)
+all         : 103/109 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== recompute seed 6 (vs 2026-11-28_e2_ref_s6.tokens.jsonl)
+all         : 111/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+== retry_prefill seed 6 (vs 2026-11-28_e2_ref_s6.tokens.jsonl)
+all         : 110/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+== backup seed 6 (vs 2026-11-28_e2_ref_s6.tokens.jsonl)
+all         : 110/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+== backup_int8_lw seed 6 (vs 2026-11-28_e2_ref_s6.tokens.jsonl)
+all         : 110/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+== retry_prefill_10g seed 6 (vs 2026-11-28_e2_ref_s6.tokens.jsonl)
+all         : 109/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+== backup_10g seed 6 (vs 2026-11-28_e2_ref_s6.tokens.jsonl)
+all         : 111/115 requests produced identical tokens
+interrupted : 8/8 requests produced identical tokens
+== recompute seed 7 (vs 2026-11-28_e2_ref_s7.tokens.jsonl)
+all         : 139/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== retry_prefill seed 7 (vs 2026-11-28_e2_ref_s7.tokens.jsonl)
+all         : 140/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== backup seed 7 (vs 2026-11-28_e2_ref_s7.tokens.jsonl)
+all         : 138/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== backup_int8_lw seed 7 (vs 2026-11-28_e2_ref_s7.tokens.jsonl)
+all         : 138/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== retry_prefill_10g seed 7 (vs 2026-11-28_e2_ref_s7.tokens.jsonl)
+all         : 139/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== backup_10g seed 7 (vs 2026-11-28_e2_ref_s7.tokens.jsonl)
+all         : 139/143 requests produced identical tokens
+interrupted : 5/5 requests produced identical tokens
+== recompute seed 8 (vs 2026-11-28_e2_ref_s8.tokens.jsonl)
+all         : 114/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== retry_prefill seed 8 (vs 2026-11-28_e2_ref_s8.tokens.jsonl)
+all         : 115/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== backup seed 8 (vs 2026-11-28_e2_ref_s8.tokens.jsonl)
+all         : 115/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== backup_int8_lw seed 8 (vs 2026-11-28_e2_ref_s8.tokens.jsonl)
+all         : 116/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== retry_prefill_10g seed 8 (vs 2026-11-28_e2_ref_s8.tokens.jsonl)
+all         : 115/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== backup_10g seed 8 (vs 2026-11-28_e2_ref_s8.tokens.jsonl)
+all         : 114/119 requests produced identical tokens
+interrupted : 4/4 requests produced identical tokens
+== recompute seed 9 (vs 2026-11-28_e2_ref_s9.tokens.jsonl)
+all         : 121/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== retry_prefill seed 9 (vs 2026-11-28_e2_ref_s9.tokens.jsonl)
+all         : 123/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== backup seed 9 (vs 2026-11-28_e2_ref_s9.tokens.jsonl)
+all         : 121/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== backup_int8_lw seed 9 (vs 2026-11-28_e2_ref_s9.tokens.jsonl)
+all         : 122/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== retry_prefill_10g seed 9 (vs 2026-11-28_e2_ref_s9.tokens.jsonl)
+all         : 122/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens
+== backup_10g seed 9 (vs 2026-11-28_e2_ref_s9.tokens.jsonl)
+all         : 122/126 requests produced identical tokens
+interrupted : 3/3 requests produced identical tokens

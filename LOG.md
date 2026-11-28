@@ -1539,3 +1539,26 @@ planning chats, so their times are approximate.
 ### 2026-11-28 16:59 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Devansh (told Claude) | type: DECISION
 - **What:** One-time exception to the git rule (CLAUDE.md §4), for 28 Nov only: Claude may commit AND push (a) a test file `lab/push_test_2026-11-28.txt` and (b) the results of the "10 Gbit/s E2 seeds 4–9 + e2_final" task, fixing errors if any. Devansh cached his GitHub login in memory (`git config --global credential.helper 'cache --timeout=21600'` + `git push`, typed by him); no token is stored on disk. The rule applies again after this task.
 - **Files changed:** lab/push_test_2026-11-28.txt, LOG.md
+
+### 2026-11-28 17:30 | machine: lab (CSELAB11-36, WSL2 Ubuntu-26.04) | by: Claude | type: RESULT
+- **What:** E2 at emulated 10 Gbit/s made significant: configs `retry_prefill_10g` + `backup_10g`, seeds 4–9 (seeds 1–3 ran at 16:00), same setup as all E2 runs (F2 sizes); then `e2_final` (all E2 crash runs of 27–28 Nov, paired by seed). Lab prompt of 28 Nov ~16:50.
+- **Checks first:** hostname CSELAB11-36; GPU 0: 0 MiB, 0 %; `python -m unittest discover -s tests -t .` → 21 tests OK (with the new `fcntl.flock` in `kvstore.log_load`). Instance logs of the 16:00 launch copied to `lab/runs/2026-11-28_e2_10g_s1-3_{prefill0,decode1,decode2}.out` (same launch name, would be overwritten).
+- **Command(s):** (tmux `e2h`, 16:52–17:23; `nvidia-smi` before → `lab/runs/2026-11-28_e2_10g_s4-9_nvsmi_before.txt`)
+  `E2_SKIP_ANALYSIS=1 E2_MAXLEN=4352 E2_LENGTHS=1024,2048,4096 E2_TAGS='retry_prefill_10g backup_10g' SEEDS='4 5 6 7 8 9' bash ftserve/run_lab.sh e2 2>&1 | tee lab/runs/2026-11-28_e2_10g_s4-9.log`
+  GPU log every 5 s → `results/lab/2026-11-28_e2_10g_s4-9_gpumem.csv`.
+  `bash ftserve/run_lab.sh e2_final 2>&1 | tee lab/runs/2026-11-28_e2_final.log` (no GPU).
+- **Versions:** git b7aaa36 (the runs; 125c24d = only the push test + LOG, no code); vLLM 0.31.0, torch 2.13.0, Python 3.12.15, driver 596.71, RTX A4000; `emu_gbps` = 10.0 in the meta files.
+- **Result (runs):** exit 0; all 12 runs every request ok (109–143 per run); hit requests per crash 3–8; 0 "NOT backed up/NOT saved"; GPU max 14,149 MiB.
+- **Result (`e2_final`):** "9 seeds" for every config (ref, recompute, retry_prefill, backup, backup_int8_lw, retry_prefill_10g, backup_10g).
+  - **backup_10gbps vs recompute** (`results/lab/2026-11-28_e2_final_10g_paired_summary.csv`): faster on **9/9 crashes, sign test p = 0.0039**; 34/38 hit requests; saves **0.5491 ± 0.3423 s per crash**; baseline/ours ratio **2.03**; pairing problems 10.
+  - **backup_10gbps vs retry_prefill_10gbps:** faster on **9/9 crashes, p = 0.0039**; 38/38 hit requests; saves **0.9533 ± 0.9353 s per crash**; ratio **2.8**; pairing problems 10.
+  - Other 10g pairs: vs local backup 0/9 (the 10 Gbit/s link costs 0.1961 ± 0.0785 s per crash, ratio 0.59; p = 0.0039); vs local backup_int8_lw 1/9 (p = 0.0391, −0.1103 ± 0.0755 s, ratio 0.78; not like-for-like: int8_lw is loaded locally); vs retry_prefill (local) 9/9, 0.9466 ± 0.9407 s, ratio 2.81.
+  - Local pairs (`…_e2_final_local_paired_summary.csv`) reproduce the 15:55 entry exactly (backup vs recompute 9/9, 0.7146 ± 0.3667 s, ratio 3.53; vs retry_prefill 1.1224 ± 0.94 s, ratio 5.1) plus backup vs retry_prefill_10gbps 9/9, 1.127 ± 0.9355 s, ratio 5.1.
+  - Mean stall of hit requests, 9 seeds each (`…_e2_final_summary.csv`): backup 0.2929 ± 0.1643 s; backup_int8_lw 0.3771 ± 0.1756; **backup_10gbps 0.489 ± 0.1988**; recompute 1.0833 ± 0.5713; retry_prefill 1.4332 ± 1.0417; retry_prefill_10gbps 1.4342 ± 1.0107. Store peak backup_10gbps 2,072.43 MB.
+  - **Pairing problems** (9–10 for the 10g pairs): checked by request id — all are routing swaps between the two decode instances (e.g. seed 4: 49/53/57 hit in backup_10g, 48/52/56 in recompute), in seeds 3–6 only; kill times within 0.0015 s; 0 prompt-length mismatches among paired requests. Only requests hit in both runs are paired.
+  - **compare totals, hit requests identical to the same seed's ref** (`…_e2_final_compare.txt`, 9 seeds each): backup 41/42, backup_int8_lw 40/42, backup_10g 41/43, recompute 41/43, retry_prefill 41/42, retry_prefill_10g 42/43. All requests 1,019–1,027 / 1,060 for every policy (greedy near-ties, D-13 point 1).
+  - Figures: `figures/2026-11-28_e2_final_{stall_mean_s,slo_share}.png` (n = 9 under every label).
+- **End checks:** tmux session closed; `nvidia-smi` 0 MiB; no vllm / pd_loadgen / nvidia-smi logger process of ours left.
+- **Files changed:** LOG.md; new `results/lab/2026-11-28_e2_{backup_10g,retry_prefill_10g}_s{4..9}.{csv,meta.json,timeline.csv,tokens.jsonl}`, `results/lab/2026-11-28_e2_10g_s4-9_gpumem.csv`, `results/lab/2026-11-28_e2_final_{runs,summary,local_paired_requests,local_paired_summary,10g_paired_requests,10g_paired_summary}.csv`, `results/lab/2026-11-28_e2_final_compare.txt`, `figures/2026-11-28_e2_final_{stall_mean_s,slo_share}.png`.
+- **Git:** committed and pushed by Claude under the one-time exception of the DECISION entry above (28 Nov); the normal rule applies again after this.
+- **Next:** none on the GPU. Laptop: report E2 from the `e2_final` files.
